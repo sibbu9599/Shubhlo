@@ -55,10 +55,11 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             set -e
-            cd /var/www/Shubhlo
+            if [ -d "/var/www/shubhlo" ]; then cd /var/www/shubhlo; elif [ -d "/var/www/Shubhlo" ]; then cd /var/www/Shubhlo; fi
             git pull --ff-only
+            VENV_DIR=$(pwd)/venv
             if [ -f requirements.txt ]; then
-              /var/www/Shubhlo/venv/bin/pip install --upgrade pip -q
-              /var/www/Shubhlo/venv/bin/pip install -r requirements.txt -q
+              $VENV_DIR/bin/pip install --upgrade pip -q
+              $VENV_DIR/bin/pip install -r requirements.txt -q
             fi
             sudo systemctl restart shubhlo.service
