@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', function () {
     triggerBtn.innerHTML = `
       <span class="chat-pulse"></span>
       <span class="chat-badge-notify">AI</span>
-      👑
+      <img src="/static/image/sangam_ai_logo.jpeg" alt="Shubhlo AI Assistant" class="chat-trigger-logo">
     `;
     document.body.appendChild(triggerBtn);
 
@@ -23,7 +23,9 @@ document.addEventListener('DOMContentLoaded', function () {
     chatWin.innerHTML = `
       <div class="chat-header">
         <div class="chat-header-info">
-          <div class="chat-header-avatar">👑</div>
+          <div class="chat-header-avatar">
+            <img src="/static/image/sangam_ai_logo.jpeg" alt="Shubhlo AI Assistant">
+          </div>
           <div class="chat-header-title">
             <h4>Shubhlo AI Assistant</h4>
             <span>Online • Smart Event Guide</span>
