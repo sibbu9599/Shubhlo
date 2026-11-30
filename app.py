@@ -5590,7 +5590,7 @@ def ai_assistant_api():
 
         # Contextual Smart AI responses in English
         if any(w in q_lower for w in ["hi", "hello", "hey", "namaste", "help", "how are you", "start"]):
-          reply = ("👑 <strong>Hello! I am your Shubhlo AI Assistant!</strong><br>"
+          reply = ("👑 <strong>Hello! I am your Sangam AI Assistant!</strong><br>"
                    "I am here to help you plan your perfect event. You can ask me about:<br>"
                    "• 🏰 Marriage Garden & Venue Rates<br>"
                    "• 🍲 Catering & Food Menu Packages<br>"
@@ -5618,7 +5618,7 @@ def ai_assistant_api():
                    "Grow your business with zero commission listings on Shubhlo!<br>"
                    "👉 <a href='/vendor/register' style='color:#10b981; font-weight:bold;'>Register as a Vendor Here ➔</a>")
         else:
-          reply = (f"✨ <strong>Shubhlo AI Assistant:</strong><br>"
+          reply = (f"✨ <strong>Sangam AI Assistant:</strong><br>"
                    f"Thank you for asking about: '<em>{query}</em>'<br><br>"
                    "I am available 24/7 to assist you with verified vendor listings, price comparisons, and event bookings across Madhya Pradesh." + vendor_info)
 
@@ -6381,7 +6381,7 @@ def api_assistant():
     # 1. Greetings & Help
     if any(w in q_lower for w in ['hi', 'hello', 'namaste', 'hey', 'start', 'help']):
         return jsonify({
-            'reply': "👑 <strong>Namaste & Welcome to Shubhlo AI Assistant!</strong><br>I am your smart event guide. How can I assist you today?<br><br>• Search Venues & Marriage Gardens 🏰<br>• Catering & Menu Packages 🍲<br>• DJ Sound & Lighting Setup 🎵<br>• Professional Photography 📸<br>• Instant Multi-Category Booking 📝"
+            'reply': "👑 <strong>Namaste & Welcome to Sangam AI Assistant!</strong><br>I am your smart event guide. How can I assist you today?<br><br>• Search Venues & Marriage Gardens 🏰<br>• Catering & Menu Packages 🍲<br>• DJ Sound & Lighting Setup 🎵<br>• Professional Photography 📸<br>• Instant Multi-Category Booking 📝"
         })
     
     # 2. Category Matching
@@ -6437,7 +6437,7 @@ def api_assistant():
 
     # Default Fallback
     return jsonify({
-        'reply': f"✨ <strong>Shubhlo AI Assistant:</strong><br>You asked: '<em>{query}</em>'.<br>I can help you compare 18 event service categories or customize your budget.<br>👉 <a href='/booking1' style='color:#10b981;font-weight:bold;'>Start Direct Booking ➔</a> or Call <strong>+91 7067883131</strong>"
+        'reply': f"✨ <strong>Sangam AI Assistant:</strong><br>You asked: '<em>{query}</em>'.<br>I can help you compare 18 event service categories or customize your budget.<br>👉 <a href='/booking1' style='color:#10b981;font-weight:bold;'>Start Direct Booking ➔</a> or Call <strong>+91 7067883131</strong>"
     })
 
 def handle_url_build_error(error, endpoint, values):

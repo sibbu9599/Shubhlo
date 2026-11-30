@@ -1,5 +1,5 @@
 /**
- * Shubhlo AI Assistant - Advanced Smart Chatbot Script
+ * Sangam AI Assistant - Advanced Smart Chatbot Script
  * Supports Voice Input (Speech-to-Text), Live DB Query API, and Interactive Chips.
  */
 
@@ -9,11 +9,11 @@ document.addEventListener('DOMContentLoaded', function () {
     const triggerBtn = document.createElement('button');
     triggerBtn.id = 'shubhlo-chat-trigger';
     triggerBtn.className = 'shubhlo-chat-trigger';
-    triggerBtn.setAttribute('aria-label', 'Open Shubhlo AI Assistant');
+    triggerBtn.setAttribute('aria-label', 'Open Sangam AI Assistant');
     triggerBtn.innerHTML = `
       <span class="chat-pulse"></span>
       <span class="chat-badge-notify">AI</span>
-      <img src="/static/image/sangam_ai_logo.jpeg" alt="Shubhlo AI Assistant" class="chat-trigger-logo">
+      <img src="/static/image/sangam_ai_logo.jpeg" alt="Sangam AI Assistant" class="chat-trigger-logo">
     `;
     document.body.appendChild(triggerBtn);
 
@@ -24,10 +24,10 @@ document.addEventListener('DOMContentLoaded', function () {
       <div class="chat-header">
         <div class="chat-header-info">
           <div class="chat-header-avatar">
-            <img src="/static/image/sangam_ai_logo.jpeg" alt="Shubhlo AI Assistant">
+            <img src="/static/image/sangam_ai_logo.jpeg" alt="Sangam AI Assistant">
           </div>
           <div class="chat-header-title">
-            <h4>Shubhlo AI Assistant</h4>
+            <h4>Sangam AI Assistant</h4>
             <span>Online • Smart Event Guide</span>
           </div>
         </div>
@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       <div class="chat-messages-container" id="chat-messages">
         <div class="chat-message bot">
-          👋 <strong>Hello! I am your Shubhlo AI Assistant!</strong><br>
+          👋 <strong>Hello! I am your Sangam AI Assistant!</strong><br>
           I can help you find and compare the best verified venues, caterers, DJs, photographers, and event planners for your wedding or special celebration.<br><br>
           <em>Ask any question or click a suggestion below! ✨</em>
         </div>
@@ -223,7 +223,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const q = query.toLowerCase().trim();
 
     if (q.includes("hi") || q.includes("hello") || q.includes("namaste") || q.includes("help") || q.includes("welcome")) {
-      return "👑 <strong>Hello! I am your Shubhlo AI Assistant.</strong><br>I can assist you with verified venue listings, catering menus, DJ setups, photography packages, and event bookings.";
+      return "👑 <strong>Hello! I am your Sangam AI Assistant.</strong><br>I can assist you with verified venue listings, catering menus, DJ setups, photography packages, and event bookings.";
     }
 
     if (q.includes("venue") || q.includes("garden") || q.includes("lawn") || q.includes("place")) {
@@ -246,6 +246,6 @@ document.addEventListener('DOMContentLoaded', function () {
       return "💬 <strong>Direct WhatsApp Chat with Owner:</strong><br>Click below to chat 1-on-1 on WhatsApp with Shubhlo Owner (+91 7067883131):<br><br><a href='https://wa.me/917067883131?text=Namaste%20Shubhlo%20Owner!%20I%20have%20an%20inquiry%20regarding%20event%20services.' target='_blank' style='background:linear-gradient(135deg, #25d366, #128c7e);color:white;padding:8px 16px;border-radius:20px;font-weight:bold;text-decoration:none;display:inline-block;'>💬 Open WhatsApp Chat ➔</a>";
     }
 
-    return "✨ <strong>Shubhlo AI Assistant:</strong><br>You asked about: '<em>" + query + "</em>'. Please feel free to call or <a href='https://wa.me/917067883131' target='_blank'>WhatsApp our Owner at +91 7067883131</a> or start a <a href='/booking1'>Direct Booking</a>!";
+    return "✨ <strong>Sangam AI Assistant:</strong><br>You asked about: '<em>" + query + "</em>'. Please feel free to call or <a href='https://wa.me/917067883131' target='_blank'>WhatsApp our Owner at +91 7067883131</a> or start a <a href='/booking1'>Direct Booking</a>!";
   }
 });
