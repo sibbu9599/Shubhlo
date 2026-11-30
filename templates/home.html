@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Shubhlo - Plan Your Perfect Event | Event Management & Vendor Booking</title>
   <meta name="description" content="Book verified marriage gardens, catering, DJ, photography, makeup, transport, and event vendors at guaranteed best prices across Madhya Pradesh.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=45">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <style>
@@ -32,10 +33,10 @@
     body {
       margin: 0;
       padding: 0;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--light-bg);
       color: var(--slate-body);
-      overflow-x: hidden;
+      overflow-x: clip;
     }
 
     /* Keyframe Animations */
@@ -311,6 +312,7 @@
     .badge-chip {
       background: rgba(15, 23, 42, 0.75);
       backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(255, 255, 255, 0.25);
       padding: 6px 18px;
       border-radius: 20px;
@@ -327,6 +329,7 @@
     .quick-search-box {
       background: rgba(255, 255, 255, 0.97);
       backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       padding: 24px 30px;
       border-radius: 24px;
       display: flex;
@@ -942,7 +945,7 @@
 
     .reviews-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
       gap: 30px;
       margin-top: 50px;
     }
@@ -1113,6 +1116,8 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
       color: #94a3b8;
       font-size: 14px;
     }
@@ -1122,6 +1127,21 @@
       .grid {
         grid-template-columns: repeat(3, 1fr);
         gap: 20px;
+      }
+    }
+
+    @media (max-width: 960px) {
+      .ticker-bar {
+        margin-top: calc(68px + env(safe-area-inset-top, 0px));
+        flex-wrap: wrap;
+        text-align: center;
+        font-size: 12px;
+        padding: 8px 14px;
+        gap: 6px;
+      }
+      .hero {
+        min-height: 520px;
+        padding: 45px 16px 60px;
       }
     }
 
@@ -1136,6 +1156,10 @@
       }
       .quick-search-box {
         flex-direction: column;
+        padding: 20px 18px;
+      }
+      .search-input-group {
+        width: 100%;
       }
       .search-submit-btn {
         width: 100%;
@@ -1159,16 +1183,32 @@
 
     @media (max-width: 600px) {
       header {
-        padding: 0 20px;
+        padding: 0 16px;
       }
       .grid, .steps-grid, .stats-container, .footer-grid {
         grid-template-columns: 1fr;
       }
       .hero h1 {
-        font-size: 34px;
+        font-size: 32px;
       }
       .hero p.sub-desc {
-        font-size: 16.5px;
+        font-size: 16px;
+      }
+      .vendor-cta-card {
+        padding: 28px 20px;
+        border-radius: 22px;
+      }
+      .cta-text h3 {
+        font-size: 24px;
+      }
+      .cta-btn {
+        width: 100%;
+        text-align: center;
+        box-sizing: border-box;
+      }
+      .footer-bottom {
+        justify-content: center;
+        text-align: center;
       }
     }
   </style>

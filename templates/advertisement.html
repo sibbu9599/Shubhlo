@@ -2,10 +2,11 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Shubhlo | Ultimate Marketing & Promotion Suite / प्रचार एवं विज्ञापन केंद्र</title>
   <meta name="description" content="Official Shubhlo Marketing Suite. Create custom status cards, download HD ad posters, calculate vendor ROI, copy WhatsApp promo captions, and print A4 flyers with helpline 7067883131 and shubhlo.com.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=60">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -87,6 +88,7 @@
     .contact-pill {
       background: rgba(255, 255, 255, 0.12);
       backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1.5px solid rgba(245, 158, 11, 0.6);
       padding: 11px 24px;
       border-radius: 50px;
@@ -200,7 +202,7 @@
     /* Ad Posters Grid */
     .posters-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
       gap: 30px;
       margin-bottom: 45px;
     }
@@ -302,9 +304,20 @@
     /* Captions Tabs */
     .captions-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
       gap: 25px;
       margin-bottom: 45px;
+    }
+    .print-flyer-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 30px;
+      margin-bottom: 25px;
+    }
+    @media (max-width: 768px) {
+      .ad-hero { padding: 32px 18px; }
+      .ad-hero h1 { font-size: 26px; }
+      .print-flyer-grid { grid-template-columns: 1fr; gap: 16px; }
     }
     .caption-box {
       background: white;
@@ -580,7 +593,7 @@
     </div>
 
     <!-- SECTION 5: PRINTABLE A4/A5 PAMPHLET -->
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;" class="no-print">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;" class="no-print">
       <h2 class="section-title" style="border-color: #f59e0b; margin: 0;">
         📄 Print-Ready Offline Pamphlet / प्रिंट योग्य पम्पलेट
       </h2>
@@ -595,7 +608,7 @@
         <p style="font-size: 17px; font-weight: 800; color: #0f172a; margin: 6px 0 0 0;">भारत का अपना पारदर्शी इवेंट व बुकिंग प्लेटफ़ॉर्म (Sangam InfoTech Pvt. Ltd.)</p>
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 25px;">
+      <div class="print-flyer-grid">
         <div style="background: #faf5ff; border-left: 5px solid #8b5cf6; padding: 18px; border-radius: 12px;">
           <h3 style="margin: 0 0 10px 0; color: #7c3aed; font-size: 19px; font-weight: 800;">🛍️ ग्राहकों के लिए (For Event Hosts)</h3>
           <ul style="padding-left: 18px; margin: 0; font-size: 14px; line-height: 1.85; color: #334155;">
@@ -664,6 +677,4 @@
         alert("Copy failed: " + err);
       });
     }
-  </script>
-</body>
-</html>
+ 

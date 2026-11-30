@@ -2,9 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Verify OTP - Shubhlo Platform</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=50">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -31,6 +32,7 @@
 
     .verify-wrapper {
       min-height: calc(100vh - 160px);
+      min-height: calc(100dvh - 160px);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -217,6 +219,7 @@
           class="otp-input-field" 
           maxlength="6" 
           pattern="[0-9]{6}" 
+          inputmode="numeric"
           placeholder="••••••" 
           required 
           autofocus 

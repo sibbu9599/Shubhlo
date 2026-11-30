@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Owner Master Panel - Shubhlo (शुभलो)</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=30">
-  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}?v=30">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -32,11 +33,12 @@
       z-index: 1000;
       background: rgba(15, 23, 42, 0.95);
       backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 15px 40px;
+      padding: calc(15px + env(safe-area-inset-top, 0px)) max(40px, env(safe-area-inset-right, 0px)) 15px max(40px, env(safe-area-inset-left, 0px));
       border-bottom: 1px solid rgba(212, 175, 55, 0.2);
     }
 
@@ -228,6 +230,23 @@
 
     .btn-approve { background: var(--accent-green); color: white; }
     .btn-reject { background: var(--accent-red); color: white; }
+
+    @media (max-width: 960px) {
+      body {
+        padding-top: 0 !important;
+      }
+      .owner-container {
+        margin: 18px auto;
+        padding: 0 12px;
+      }
+      .owner-hero {
+        padding: 20px 16px;
+      }
+      .owner-hero h2 {
+        font-size: 22px;
+        flex-wrap: wrap;
+      }
+    }
   </style>
 </head>
 <body>
@@ -431,7 +450,7 @@
         </div>
       </div>
 
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 24px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 24px;">
         <!-- Left: API Key Configuration -->
         <div style="background: #0f172a; border: 1px solid #334155; border-radius: 14px; padding: 22px;">
           <h4 style="margin: 0 0 14px 0; color: white; font-size: 16px; display: flex; align-items: center; gap: 8px;">

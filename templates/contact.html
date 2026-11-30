@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Contact Us - Shubhlo Event Platform</title>
   <meta name="description" content="Get in touch with Shubhlo event support team for bookings, vendor partnerships, or package inquiries in MP.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=50">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -66,8 +67,18 @@
       position: relative;
       z-index: 20;
     }
+    .contact-form-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
     @media (max-width: 880px) {
       .contact-container { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .contact-form-two-col { grid-template-columns: 1fr; }
+      .info-card, .form-card { padding: 26px 18px; }
+      .contact-hero h1 { font-size: 28px; }
     }
 
     .info-card {
@@ -330,15 +341,15 @@
           <input type="text" id="name" name="name" class="form-control" placeholder="e.g. Rahul Sharma" required>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+        <div class="contact-form-two-col">
           <div class="form-group">
             <label for="phone">Mobile Number / मोबाइल नंबर *</label>
-            <input type="text" id="phone" name="phone" class="form-control" placeholder="10-digit phone number" required>
+            <input type="tel" id="phone" name="phone" class="form-control" placeholder="10-digit phone number" inputmode="tel" autocomplete="tel" required>
           </div>
 
           <div class="form-group">
             <label for="email">Email Address / ईमेल पता *</label>
-            <input type="email" id="email" name="email" class="form-control" placeholder="name@example.com" required>
+            <input type="email" id="email" name="email" class="form-control" placeholder="name@example.com" autocomplete="email" required>
           </div>
         </div>
 

@@ -75,7 +75,11 @@ document.addEventListener('DOMContentLoaded', function () {
   trigger.addEventListener('click', function () {
     windowEl.classList.toggle('active');
     if (windowEl.classList.contains('active')) {
-      input.focus();
+      // Only auto-focus text input on desktop pointer devices so mobile virtual keyboard doesn't jump immediately
+      var isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      if (!isCoarsePointer) {
+        input.focus();
+      }
     }
   });
 

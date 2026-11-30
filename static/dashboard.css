@@ -109,6 +109,7 @@
 .stat-card {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(15px);
+  -webkit-backdrop-filter: blur(15px);
   border-radius: 24px;
   padding: 30px 34px;
   display: flex;
@@ -466,20 +467,37 @@
 
 /* Responsive adjustments */
 @media (max-width: 768px) {
+  .dashboard-container {
+    margin: 20px auto;
+    padding: 0 14px;
+    gap: 22px;
+  }
   .profile-banner {
     flex-direction: column;
     text-align: center;
-    padding: 30px;
+    padding: 24px 18px;
+  }
+  .booking-header,
+  .booking-body,
+  .booking-footer {
+    padding: 18px;
   }
   .booking-meta {
     border-left: none;
     padding-left: 0;
     border-top: 1px solid rgba(0, 0, 0, 0.06);
-    padding-top: 25px;
+    padding-top: 20px;
     margin-top: 5px;
+    min-width: 0;
+  }
+  .service-details {
+    min-width: 0;
   }
   .booking-body {
     flex-direction: column;
-    gap: 25px;
+    gap: 20px;
+  }
+  .empty-state {
+    padding: 40px 20px;
   }
 }

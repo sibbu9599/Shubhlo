@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, has_request_context
+from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, has_request_context, send_from_directory
 import pymysql
 import os
 try:
@@ -847,6 +847,19 @@ def home():
 @app.route('/api/index')
 def api_index():
     return home()
+
+@app.route('/favicon.ico')
+def favicon():
+    return send_from_directory(os.path.join(app.root_path, 'static', 'icons'), 'favicon-64x64.png', mimetype='image/png')
+
+@app.route('/apple-touch-icon.png')
+@app.route('/apple-touch-icon-precomposed.png')
+def apple_touch_icon():
+    return send_from_directory(os.path.join(app.root_path, 'static', 'icons'), 'apple-touch-icon.png', mimetype='image/png')
+
+@app.route('/manifest.webmanifest')
+def web_manifest():
+    return send_from_directory(os.path.join(app.root_path, 'static'), 'manifest.webmanifest', mimetype='application/manifest+json')
 
 # Advertisement & Marketing Hub (प्रचार एवं विज्ञापन केंद्र)
 

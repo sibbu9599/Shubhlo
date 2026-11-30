@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Services & Verified Vendors - Shubhlo</title>
   <meta name="description" content="Discover and book top-rated marriage gardens, caterers, DJs, photographers, and event vendors at best prices across MP.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=50">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -81,6 +82,7 @@
     .filter-card {
       background: rgba(255, 255, 255, 0.95);
       backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border-radius: 20px;
       padding: 22px 28px;
       box-shadow: 0 20px 45px rgba(15, 23, 42, 0.1);
@@ -159,6 +161,9 @@
         grid-template-columns: 1fr;
         gap: 16px;
       }
+      .services-hero h1 { font-size: 28px; }
+      .filter-card { padding: 16px; }
+      .filter-input-group, .filter-select-group { min-width: 100%; }
     }
     .vendor-card-item {
       background: white;

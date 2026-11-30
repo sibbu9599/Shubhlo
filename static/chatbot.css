@@ -5,10 +5,10 @@
 /* Floating Trigger Button */
 .shubhlo-chat-trigger {
   position: fixed;
-  bottom: 30px;
-  right: 30px;
-  width: 65px;
-  height: 65px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  right: max(20px, env(safe-area-inset-right, 0px));
+  width: 62px;
+  height: 62px;
   border-radius: 50%;
   background: linear-gradient(135deg, #10b981 0%, #059669 50%, #8b5cf6 100%);
   color: white;
@@ -22,6 +22,7 @@
   font-size: 28px;
   transition: all 0.35s cubic-bezier(0.165, 0.84, 0.44, 1);
   outline: none;
+  touch-action: manipulation;
 }
 
 .shubhlo-chat-trigger:hover {
@@ -70,14 +71,15 @@
 /* Chat Window Container */
 .shubhlo-chat-window {
   position: fixed;
-  bottom: 110px;
-  right: 30px;
+  bottom: calc(98px + env(safe-area-inset-bottom, 0px));
+  right: max(20px, env(safe-area-inset-right, 0px));
   width: 390px;
   height: 560px;
-  max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 140px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 130px);
+  max-height: calc(100dvh - 130px);
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.96);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1.5px solid rgba(139, 92, 246, 0.2);
@@ -90,7 +92,7 @@
   transform: translateY(30px) scale(0.92);
   opacity: 0;
   pointer-events: none;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .shubhlo-chat-window.active {
@@ -366,4 +368,46 @@
 .chat-send-btn:hover {
   transform: scale(1.06);
   box-shadow: 0 6px 18px rgba(16, 185, 129, 0.45);
+}
+
+.chat-suggestions,
+.chat-messages-container {
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 600px) {
+  .shubhlo-chat-trigger {
+    width: 56px;
+    height: 56px;
+    font-size: 24px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    right: max(14px, env(safe-area-inset-right, 0px));
+  }
+
+  .shubhlo-chat-window {
+    left: max(10px, env(safe-area-inset-left, 0px));
+    right: max(10px, env(safe-area-inset-right, 0px));
+    bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    max-width: none;
+    height: min(520px, calc(100dvh - 104px));
+    max-height: calc(100dvh - 104px);
+    border-radius: 20px;
+  }
+
+  .chat-footer {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .chat-footer input {
+    font-size: 16px;
+    min-width: 0;
+  }
+
+  .chat-mic-btn,
+  .chat-send-btn {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+  }
 }

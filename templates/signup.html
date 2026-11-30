@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Create Account - Shubhlo Platform</title>
   <meta name="description" content="Sign up for a Shubhlo account to book verified venues, caterers, photographers, DJs, and artists with price transparency.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=50">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -32,6 +33,7 @@
 
     .signup-wrapper {
       min-height: calc(100vh - 160px);
+      min-height: calc(100dvh - 160px);
       display: flex;
       align-items: center;
       justify-content: center;

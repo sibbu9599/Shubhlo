@@ -43,9 +43,17 @@
 }
 
 /* Base Body Styles */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: clip;
+}
+
 body {
   margin: 0;
-  font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Poppins', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   background-color: var(--bg-light);
   background-image: 
     radial-gradient(at 0% 0%, rgba(236, 72, 153, 0.05) 0px, transparent 50%), 
@@ -53,9 +61,12 @@ body {
     radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.03) 0px, transparent 50%);
   color: var(--text-dark);
   min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  padding-top: 80px; /* Space for fixed header across all pages */
+  padding-top: calc(80px + env(safe-area-inset-top, 0px)); /* Space for fixed header + iOS notch */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow-x: clip;
   box-sizing: border-box;
 }
 
@@ -612,4 +623,233 @@ header nav ul li a.logout-btn:hover {
 @keyframes fadeIn {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* ========================================================
+   CROSS-PLATFORM COMPATIBILITY: macOS, iOS & ANDROID
+   ======================================================== */
+
+/* Touch ergonomics & 300ms tap delay removal */
+a, button, input, select, textarea, label, [role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(139, 92, 246, 0.14);
+}
+
+/* Safe-area aware fixed header & overlays */
+header {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  padding-left: max(24px, env(safe-area-inset-left, 0px));
+  padding-right: max(24px, env(safe-area-inset-right, 0px));
+}
+
+.callback-modal-overlay {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  -webkit-backdrop-filter: blur(8px);
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+}
+
+.budget-calculator-card,
+.login-box,
+.login-card {
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.floating-callback-btn {
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  right: max(20px, env(safe-area-inset-right, 0px));
+}
+
+/* Date/time & select normalization across Safari (macOS/iOS) & Android Chrome */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+select {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Responsive Horizontal Table Scroll (iOS momentum scroll + Android) */
+.table-responsive {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+
+/* Mobile Hamburger Toggle Button (hidden on desktop) */
+.mobile-nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.mobile-nav-toggle:active {
+  transform: scale(0.95);
+  background: rgba(139, 92, 246, 0.35);
+}
+
+/* Tablet & Mobile Responsive Header Drawer + Touch Form Protection */
+@media (max-width: 960px) {
+  body {
+    padding-top: calc(70px + env(safe-area-inset-top, 0px)) !important;
+  }
+
+  header {
+    height: auto !important;
+    min-height: calc(68px + env(safe-area-inset-top, 0px));
+    padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 10px max(16px, env(safe-area-inset-left, 0px)) !important;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  header .logo {
+    font-size: 22px !important;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .mobile-nav-toggle {
+    display: inline-flex;
+  }
+
+  header nav {
+    display: none;
+    width: 100%;
+    flex-basis: 100%;
+    overflow-x: visible !important;
+    max-height: calc(100dvh - 84px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  header.nav-open nav {
+    display: block;
+  }
+
+  header nav ul {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    white-space: normal !important;
+    padding: 4px 0 !important;
+  }
+
+  header nav ul li {
+    width: 100%;
+  }
+
+  header nav ul li a {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px !important;
+    border-radius: 12px !important;
+    justify-content: flex-start;
+    font-size: 15px !important;
+    box-sizing: border-box;
+  }
+
+  .stepper,
+  .stepper-container {
+    gap: 4px;
+    padding: 0 12px !important;
+  }
+
+  .step-label {
+    font-size: 11.5px !important;
+    text-align: center;
+  }
+
+  .step-line {
+    margin: 0 6px 20px !important;
+  }
+}
+
+/* Mobile Phones (iOS iPhone & Android) */
+@media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom when focusing inputs < 16px */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  .login-container,
+  .login-wrapper,
+  .signup-wrapper,
+  .forgot-wrapper,
+  .rating-wrapper,
+  .booking-wrapper,
+  .pay-wrapper {
+    min-height: calc(100dvh - 110px) !important;
+    padding: 24px 14px 40px !important;
+  }
+
+  .login-box,
+  .login-card,
+  .signup-card,
+  .forgot-card,
+  .rating-card,
+  .booking-card,
+  .confirm-card,
+  .pay-card,
+  .terms-card {
+    padding: 26px 18px !important;
+    border-radius: 20px !important;
+  }
+
+  .budget-calculator-card {
+    padding: 22px 16px !important;
+    margin: 20px 12px !important;
+  }
+
+  .tier-selector {
+    flex-wrap: wrap;
+  }
+
+  .floating-callback-btn {
+    padding: 12px 18px;
+    font-size: 14px;
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    right: max(14px, env(safe-area-inset-right, 0px));
+  }
+}
+
+@media (max-width: 480px) {
+  header .brand-byline {
+    display: none !important;
+  }
+
+  .step-badge,
+  .step-num {
+    width: 36px !important;
+    height: 36px !important;
+    font-size: 14px !important;
+  }
+}
+
+/* Disable sticky hover lift on touchscreens (iOS & Android) */
+@media (hover: none) and (pointer: coarse) {
+  .btn-cta:hover,
+  .submit-btn:hover,
+  .tier-btn:hover,
+  .floating-callback-btn:hover {
+    transform: none;
+  }
 }

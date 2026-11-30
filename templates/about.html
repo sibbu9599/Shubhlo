@@ -2,10 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>About Us - Shubhlo Event Platform</title>
   <meta name="description" content="Learn more about Shubhlo - India's premiere event planning platform connecting customers with verified vendors across Madhya Pradesh.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=50">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -87,6 +88,7 @@
     .stat-card {
       background: rgba(255, 255, 255, 0.06);
       backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 20px;
       padding: 24px 18px;
@@ -242,6 +244,7 @@
       color: white;
       border: 1.5px solid rgba(255, 255, 255, 0.3);
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
     }
     .cta-btn-secondary:hover {
       background: rgba(255, 255, 255, 0.2);
@@ -250,7 +253,8 @@
 
     @media (max-width: 768px) {
       .grid-2 { grid-template-columns: 1fr; }
-      .about-hero h1 { font-size: 30px; }
+      .about-hero { padding: 36px 20px; border-radius: 22px; }
+      .about-hero h1 { font-size: 28px; }
       .cta-banner h2 { font-size: 24px; }
     }
   </style>

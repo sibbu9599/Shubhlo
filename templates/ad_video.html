@@ -2,9 +2,10 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  {% include 'platform_head.html' %}
   <title>Shubhlo - Video Commercial Commercial (विज्ञापन वीडियो)</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -16,10 +17,12 @@
     body {
       background: var(--purple-bg);
       color: #fff;
-      font-family: 'Poppins', 'Outfit', sans-serif;
+      font-family: 'Poppins', 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
       margin: 0;
       padding: 0;
+      padding-top: calc(80px + env(safe-area-inset-top, 0px));
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -30,6 +33,7 @@
       width: 100%;
       background: rgba(26, 11, 46, 0.95);
       backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       box-sizing: border-box;
       border-bottom: 1px solid rgba(241, 196, 15, 0.2);
     }
@@ -147,6 +151,7 @@
       background: rgba(20, 10, 35, 0.85);
       border: 1.5px solid rgba(241, 196, 15, 0.4);
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       padding: 16px 24px;
       border-radius: 16px;
       max-width: 80%;
@@ -311,6 +316,47 @@
     .cta-banner-btn:hover {
       transform: translateY(-3px);
       box-shadow: 0 8px 25px rgba(39, 174, 96, 0.6);
+    }
+
+    .cinema-wrapper.pseudo-fullscreen {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      max-width: none;
+      aspect-ratio: auto;
+      border-radius: 0;
+      border: none;
+      margin: 0;
+      z-index: 10000;
+    }
+
+    @media (max-width: 640px) {
+      .video-hero-title {
+        padding: 0 16px;
+        margin-top: 16px;
+      }
+      .video-hero-title h1 { font-size: 20px; }
+      .cinema-wrapper {
+        width: 95%;
+        aspect-ratio: 4 / 3;
+        border-radius: 14px;
+      }
+      .scene-frame { padding: 14px; }
+      .scene-badge { font-size: 11px; padding: 4px 10px; }
+      .dialogue-card {
+        max-width: 95%;
+        padding: 10px 12px;
+      }
+      .speaker-text { font-size: 13.5px; }
+      .player-controls {
+        padding: 10px 12px;
+        gap: 10px;
+      }
+      .play-btn { width: 38px; height: 38px; font-size: 15px; }
+      .big-play-btn { width: 68px; height: 68px; font-size: 28px; }
+      .big-play-overlay h2 { font-size: 16px !important; text-align: center; padding: 0 16px; }
     }
   </style>
 </head>
@@ -532,7 +578,8 @@
 
     function seekVideo(e) {
       const rect = e.currentTarget.getBoundingClientRect();
-      const pos = (e.clientX - rect.left) / rect.width;
+      const clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX : e.clientX;
+      const pos = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
       currentTime = Math.floor(pos * totalDuration);
       updateProgress();
       lastScene = 0; // force scene update & voice
@@ -547,11 +594,25 @@
 
     function toggleFullscreen() {
       const elem = document.getElementById('cinemaWrapper');
-      if (!document.fullscreenElement) {
-        elem.requestFullscreen().catch(err => console.log(err));
+      const fsElement = document.fullscreenElement || document.webkitFullscreenElement;
+      if (!fsElement && !elem.classList.contains('pseudo-fullscreen')) {
+        if (elem.requestFullscreen) {
+          elem.requestFullscreen().catch(() => elem.classList.add('pseudo-fullscreen'));
+        } else if (elem.webkitRequestFullscreen) {
+          elem.webkitRequestFullscreen();
+        } else {
+          elem.classList.add('pseudo-fullscreen');
+        }
       } else {
-        document.exitFullscreen();
+        if (elem.classList.contains('pseudo-fullscreen')) {
+          elem.classList.remove('pseudo-fullscreen');
+        } else if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        } else if (document.webkitExitFullscreen) {
+          document.webkitExitFullscreen();
+        }
       }
+      setTimeout(resizeCanvas, 100);
     }
 
     // Particle FX on Canvas

@@ -336,6 +336,7 @@
 .category-block {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
   padding: 28px;
   border-radius: 22px;
   box-shadow: 0 10px 30px rgba(15, 23, 42, 0.04);
@@ -899,6 +900,8 @@
 @media (max-width: 980px) {
   .main-booking-container {
     flex-direction: column;
+    width: 100%;
+    padding: 0 12px;
   }
   .booking-right-col {
     width: 100%;
@@ -906,6 +909,22 @@
   }
   .summary-list {
     max-height: 300px;
+  }
+}
+
+@media (max-width: 600px) {
+  .header-section,
+  .category-block {
+    padding: 20px 16px;
+    border-radius: 18px;
+  }
+  .category-chips-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .chips-scroll-container {
+    width: 100%;
   }
 }
 
