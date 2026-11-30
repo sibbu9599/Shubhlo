@@ -56,7 +56,18 @@ jobs:
           script: |
             set -e
             if [ -d "/var/www/shubhlo" ]; then cd /var/www/shubhlo; elif [ -d "/var/www/Shubhlo" ]; then cd /var/www/Shubhlo; fi
+            git config --global --add safe.directory "$(pwd)"
+            FALLBACK_BAK=""
+            if [ -f "static/fallback_data.json" ] && ! git diff --quiet -- static/fallback_data.json; then
+              FALLBACK_BAK="/tmp/shubhlo_fallback_data.json.bak"
+              cp static/fallback_data.json "$FALLBACK_BAK"
+              git checkout -- static/fallback_data.json
+            fi
             git pull --ff-only
+            if [ -n "$FALLBACK_BAK" ] && [ -f "$FALLBACK_BAK" ]; then
+              cp "$FALLBACK_BAK" static/fallback_data.json
+              rm -f "$FALLBACK_BAK"
+            fi
             VENV_DIR=$(pwd)/venv
             if [ -f requirements.txt ]; then
               $VENV_DIR/bin/pip install --upgrade pip -q
