@@ -100,18 +100,33 @@
     });
   }
 
+  function syncHeaderOffsets() {
+    var header = document.querySelector('header');
+    var ticker = document.querySelector('.ticker-bar');
+    if (header && ticker && window.getComputedStyle(header).position === 'fixed') {
+      ticker.style.marginTop = header.offsetHeight + 'px';
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     syncViewportHeight();
     setupMobileHeaderNav();
     wrapTablesForMobile();
+    syncHeaderOffsets();
   });
 
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', syncViewportHeight);
   }
-  window.addEventListener('resize', syncViewportHeight);
+  window.addEventListener('resize', function () {
+    syncViewportHeight();
+    syncHeaderOffsets();
+  });
   window.addEventListener('orientationchange', function () {
-    setTimeout(syncViewportHeight, 150);
+    setTimeout(function () {
+      syncViewportHeight();
+      syncHeaderOffsets();
+    }, 150);
   });
 
   // Restore clean nav state when navigating back via Safari/Chrome bfcache
