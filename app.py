@@ -425,12 +425,7 @@ def is_email_or_phone_registered(email, phone, conn=None):
     except Exception:
         pass
 
-    # 4. Check known hardcoded seed accounts
-    seed_emails = {'user@shubhlo.com', 'owner@shubhlo.com', 'royal@shubhlo.com', 'meadow@shubhlo.com', 'shahi@shubhlo.com', 'djrock@shubhlo.com', 'n9599@gmail.com'}
-    seed_phones = {'9876543210', '9876543211', '9876543212', '9876543213', '9876543214', '9599000000'}
-    if clean_email in seed_emails or clean_phone in seed_phones:
-        return True
-
+    # 4. Hardcoded seed accounts removed so only authentic registered records exist
     return False
 
 FAST2SMS_API_KEY = os.environ.get("FAST2SMS_API_KEY", "")
@@ -637,79 +632,7 @@ def enrich_venue_attributes(v):
 
     return v
 
-MOCK_VENDORS = {
-    'venue': [
-        {
-            'id': 1,
-            'name': 'Royal Palace Garden (Mock)',
-            'venue_type': 'marriage_garden',
-            'guest_capacity': '500 - 2500+ Guests',
-            'can_host_wedding': True,
-            'price': 150000.00,
-            'description': 'Grand marriage garden with large lush lawns, royal mandap setup, and high guest capacity.',
-            'photo': '/static/vanue.png',
-            'state': 'Madhya Pradesh',
-            'district': 'Hoshangabad',
-            'tehsil': 'Itarsi'
-        },
-        {
-            'id': 2,
-            'name': 'Green Meadow Lawns (Mock)',
-            'venue_type': 'marriage_garden',
-            'guest_capacity': '400 - 1800 Guests',
-            'can_host_wedding': True,
-            'price': 120000.00,
-            'description': 'Scenic open marriage lawns for grand outdoor weddings, sangeet, and reception ceremonies.',
-            'photo': '/static/vanue.png',
-            'state': 'Madhya Pradesh',
-            'district': 'Hoshangabad',
-            'tehsil': 'Sohagpur'
-        },
-        {
-            'id': 11,
-            'name': 'Silver Oak AC Banquet Hall (Mock)',
-            'venue_type': 'banquet_hall',
-            'guest_capacity': '150 - 500 Guests',
-            'can_host_wedding': True,
-            'price': 75000.00,
-            'description': 'Centrally air-conditioned grand banquet hall ideal for Ring Ceremony, Tilak, Weddings and Receptions.',
-            'photo': '/static/vanue.png',
-            'state': 'Madhya Pradesh',
-            'district': 'Hoshangabad',
-            'tehsil': 'Itarsi'
-        },
-        {
-            'id': 12,
-            'name': 'The Urban Spice Restaurant & Party Lounge (Mock)',
-            'venue_type': 'restaurant',
-            'guest_capacity': '30 - 100 Guests (Small Gathering)',
-            'can_host_wedding': False,
-            'price': 15000.00,
-            'description': 'Cosy AC restaurant & private party lounge. Specially designed for Birthday parties, Anniversaries, Kitty parties and family get-togethers (Up to 100 guests). Note: Grand weddings not hosted.',
-            'photo': '/static/vanue.png',
-            'state': 'Madhya Pradesh',
-            'district': 'Hoshangabad',
-            'tehsil': 'Itarsi'
-        },
-        {
-            'id': 13,
-            'name': 'Madhuban Family Restaurant & Cafe (Mock)',
-            'venue_type': 'restaurant',
-            'guest_capacity': '25 - 60 Guests',
-            'can_host_wedding': False,
-            'price': 12000.00,
-            'description': 'Boutique cafe and celebration hall for Birthdays, Baby showers and small private parties. Note: Weddings not hosted.',
-            'photo': '/static/vanue.png',
-            'state': 'Madhya Pradesh',
-            'district': 'Hoshangabad',
-            'tehsil': 'Pipariya'
-        }
-    ],
-    'catering': [
-        {'id': 3, 'name': 'Shahi Caterers (Mock)', 'price': 50000.00, 'description': 'Excellent multi-cuisine wedding catering services.', 'photo': '/static/catering.png', 'state': 'Madhya Pradesh', 'district': 'Hoshangabad', 'tehsil': 'Itarsi'},
-        {'id': 4, 'name': 'Spicy Bites Catering (Mock)', 'price': 45000.00, 'description': 'Specialize in spicy chat, street food, and delicious desserts.', 'photo': '/static/catering.png', 'state': 'Madhya Pradesh', 'district': 'Hoshangabad', 'tehsil': 'Sohagpur'}
-    ]
-}
+MOCK_VENDORS = {}
 
 DEFAULT_SERVICE_DESCRIPTIONS = {
     'venue': 'Grand marriage garden & banquet hall with spacious lush lawns, royal mandap, and premium guest amenities.',
@@ -898,111 +821,8 @@ def services():
     # Combine DB vendors + User registered mock vendors
     all_registered = list(db_vendors) + list(user_vendors)
 
-    # Complete Seed Catalog for all active categories
-    default_seed_vendors = [
-        {
-            'id': 1, 'name': 'Rajput Band & Shahi Sawari', 'email': 'rajput@shubhlo.com', 'phone': '9876543201',
-            'service': 'shahi_sawari', 'description': 'Premium bagghis and royal entries with decorated horses.',
-            'photo': '/static/image/HOURES.png', 'price': 15000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 2, 'name': 'Milan Garden & Palace', 'email': 'milan@shubhlo.com', 'phone': '9876543202',
-            'service': 'venue', 'description': 'Massive wedding lawns with premium stage setup and dynamic lights.',
-            'photo': '/static/image/vanue.png', 'price': 120000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 3, 'name': 'Rock DJ Setup & Sound', 'email': 'djrock@shubhlo.com', 'phone': '9876543203',
-            'service': 'dj', 'description': 'Heavy bass JBL sound system, laser lights, and dynamic fog screen.',
-            'photo': '/static/image/DJ.png', 'price': 22000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Sohagpur', 'approval_status': 'Approved'
-        },
-        {
-            'id': 4, 'name': 'Rasoi Caterers & Sweets', 'email': 'rasoi@shubhlo.com', 'phone': '9876543204',
-            'service': 'catering', 'description': 'Pure veg delicious multi-cuisine buffet for up to 2000 guests.',
-            'photo': '/static/image/catering.png', 'price': 85000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 5, 'name': 'Royal Security Force', 'email': 'security1@shubhlo.com', 'phone': '9876543222',
-            'service': 'security_guard', 'description': 'Professional event bouncers and security guards.',
-            'photo': '/static/image/security.png', 'price': 12000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 6, 'name': 'Style & Grace Makeup Studio', 'email': 'makeup1@shubhlo.com', 'phone': '9876543224',
-            'service': 'makeup', 'description': 'Bridal makeup, party makeover, and hairstyling.',
-            'photo': '/static/makeup.png', 'price': 15000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 7, 'name': 'Radhika Mehendi Art', 'email': 'radhika@shubhlo.com', 'phone': '9876543226',
-            'service': 'mehendi', 'description': 'Bridal Rajasthani and Arabic mehendi designs.',
-            'photo': '/static/image/mehendi.png', 'price': 8000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 8, 'name': 'Royal Punjabi Dhol Group', 'email': 'punjabidhol@shubhlo.com', 'phone': '9876543228',
-            'service': 'dhol_band', 'description': 'Punjabi dhol group with traditional wedding beats.',
-            'photo': '/static/image/dhol_band.png', 'price': 15000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 10, 'name': 'Bollywood Dance Academy', 'email': 'danceacademy@shubhlo.com', 'phone': '9876543232',
-            'service': 'choreographer', 'description': 'Specialized sangeet wedding choreography, couples entries, and group dances.',
-            'photo': '/static/image/choreographer.png', 'price': 20000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 11, 'name': 'Dream Event Planners', 'email': 'dreamplanners@shubhlo.com', 'phone': '9876543234',
-            'service': 'wedding_planner', 'description': 'Full-service event planning, coordination, theme curation, and execution.',
-            'photo': '/static/image/wedding_planner.png', 'price': 50000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 12, 'name': 'Anchor Rohit & Team', 'email': 'rohit@shubhlo.com', 'phone': '9876543236',
-            'service': 'anchor', 'description': 'Professional emcee and stage host for wedding sangeet, reception, and games.',
-            'photo': '/static/image/anchor.png', 'price': 15000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 13, 'name': 'Royal Pyro & Fireworks', 'email': 'pyro@shubhlo.com', 'phone': '9876543238',
-            'service': 'fireworks', 'description': 'Luxury cold pyro sparklers, event entry fog, aerial fireworks, and sound effects.',
-            'photo': '/static/image/fireworks.png', 'price': 15000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 14, 'name': 'Moments Photography & Studio', 'email': 'photo@shubhlo.com', 'phone': '9876543244',
-            'service': 'photography', 'description': 'Candid wedding photography, cinematic teaser films, and drone coverage.',
-            'photo': '/static/image/camera.png', 'price': 35000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 15, 'name': 'Royal Car & Transport Rental', 'email': 'transport@shubhlo.com', 'phone': '9876543246',
-            'service': 'transport', 'description': 'Luxury cars for groom, AC buses, and traveler vans for guests.',
-            'photo': '/static/image/transpoter.png', 'price': 18000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 16, 'name': 'Grand Theme Decorators', 'email': 'decor@shubhlo.com', 'phone': '9876543248',
-            'service': 'decoration', 'description': 'Theme flower decorations, royal mandate stage setups, and entrance gates.',
-            'photo': '/static/image/decoration.png', 'price': 45000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 17, 'name': 'Royal Invitation Cards & Gifts', 'email': 'cards@shubhlo.com', 'phone': '9876543250',
-            'service': 'invitation_card', 'description': 'Digital video invitations, velvet royal boxes, and customized wedding cards.',
-            'photo': '/static/image/invitation_card.png', 'price': 12000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        },
-        {
-            'id': 18, 'name': 'Royal Mewari Safa House', 'email': 'royalmewari@shubhlo.com', 'phone': '9876543242',
-            'service': 'safa', 'description': 'Traditional Mewari and Jodhpuri royal safa tying services, premium fabrics for groom and guests.',
-            'photo': '/static/image/safa.png', 'price': 8000, 'state': 'Madhya Pradesh', 'district': 'Hoshangabad',
-            'tehsil': 'Itarsi', 'approval_status': 'Approved'
-        }
-    ]
+    # Pre-populated seed vendors removed: only authentic registered & approved vendors are listed
+    default_seed_vendors = []
 
     # Combine registered with seed vendors without duplicates
     registered_keys = {(v.get('email'), v.get('service')) for v in all_registered if v.get('email') and v.get('service')}
@@ -2292,10 +2112,7 @@ def vendor_login():
                 conn.close()
         else:
             # Fallback mock mode: check registered mock vendors & global persistent vendors
-            default_mock_vendors = [
-                {'id': 101, 'name': 'Royal Palace Garden (Mock)', 'email': 'vendor@shubhlo.com', 'phone': '9876543210', 'password': 'vendor123', 'service': 'venue'},
-                {'id': 102, 'name': 'Shahi Caterers (Mock)', 'email': 'shahi@shubhlo.com', 'phone': '9876543211', 'password': 'vendor123', 'service': 'catering'}
-            ]
+            default_mock_vendors = []
             session_vendors = session.get('mock_vendors', [])
             all_vendors = list(session_vendors) + list(GLOBAL_REGISTERED_VENDORS) + default_mock_vendors
 
@@ -2418,9 +2235,8 @@ def vendor_register():
             if 'mock_vendors' not in session:
                 session['mock_vendors'] = []
 
-            # Seed some mock vendor emails and phones for duplicate testing
-            seed_emails = ['royal@shubhlo.com', 'meadow@shubhlo.com', 'shahi@shubhlo.com', 'djrock@shubhlo.com', 'dream@shubhlo.com', 'luxury@shubhlo.com', 'photo@shubhlo.com', 'sawari@shubhlo.com', 'card@shubhlo.com']
-            seed_phones = ['9876543210', '9876543211', '9876543212', '9876543213', '9876543214', '9876543215', '9876543216', '9876543217', '9876543218']
+            seed_emails = []
+            seed_phones = []
 
             is_duplicate = (
                 any(v['email'] == email or v['phone'] == phone for v in session['mock_vendors']) or
