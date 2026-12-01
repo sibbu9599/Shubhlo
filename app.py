@@ -518,13 +518,15 @@ def load_fallback_data():
         try:
             with open(FALLBACK_FILE, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-                GLOBAL_REGISTERED_USERS = data.get('users', [])
-                GLOBAL_REGISTERED_VENDORS = data.get('vendors', [])
-                GLOBAL_REGISTERED_BOOKINGS = data.get('bookings', [])
-                GLOBAL_MOCK_VERIFICATIONS = data.get('verifications', [])
-                GLOBAL_VENDOR_AVAILABILITY = data.get('availability', [])
-                GLOBAL_VENDOR_RATINGS = data.get('ratings', {})
-                GLOBAL_SYSTEM_SETTINGS = data.get('system_settings', {})
+                GLOBAL_REGISTERED_USERS[:] = data.get('users', [])
+                GLOBAL_REGISTERED_VENDORS[:] = data.get('vendors', [])
+                GLOBAL_REGISTERED_BOOKINGS[:] = data.get('bookings', [])
+                GLOBAL_MOCK_VERIFICATIONS[:] = data.get('verifications', [])
+                GLOBAL_VENDOR_AVAILABILITY[:] = data.get('availability', [])
+                GLOBAL_VENDOR_RATINGS.clear()
+                GLOBAL_VENDOR_RATINGS.update(data.get('ratings', {}))
+                GLOBAL_SYSTEM_SETTINGS.clear()
+                GLOBAL_SYSTEM_SETTINGS.update(data.get('system_settings', {}))
         except Exception as e:
             print(f"Error loading fallback data file: {e}")
 
@@ -547,6 +549,32 @@ def save_fallback_data():
 
 # Automatically load persisted fallback data at app initialization
 load_fallback_data()
+
+def get_fallback_customers():
+    """Return merged, deduplicated fallback customer records (newest first) across workers."""
+    load_fallback_data()
+    pool = []
+    if has_request_context():
+        pool.extend(session.get('mock_users', []) or [])
+        pool.extend(session.get('customers', session.get('mock_customers', [])) or [])
+    pool.extend(GLOBAL_REGISTERED_USERS or [])
+
+    merged = []
+    seen = set()
+    next_id = max((int(u.get('id', 0) or 0) for u in pool if str(u.get('id', '')).isdigit()), default=100) + 1
+    for idx, u in enumerate(reversed(pool)):
+        email_key = str(u.get('email') or '').strip().lower()
+        phone_key = str(u.get('phone') or '').strip()
+        dedup_key = email_key or phone_key or f"idx_{idx}"
+        if dedup_key in seen:
+            continue
+        seen.add(dedup_key)
+        item = dict(u)
+        if not item.get('id'):
+            item['id'] = next_id
+            next_id += 1
+        merged.append(item)
+    return merged
 
 def is_blacklisted(value):
     if not value:
@@ -987,7 +1015,7 @@ def login():
 def signup():
     if request.method == 'POST':
         name = request.form.get('name', '').strip()
-        email = request.form.get('email', '').strip()
+        email = request.form.get('email', '').strip().lower()
         phone = request.form.get('phone', '').strip()
         password = request.form.get('password', '').strip()
 
@@ -995,11 +1023,15 @@ def signup():
             flash("Email and Password are required! / ईमेल और पासवर्ड आवश्यक हैं!", "danger")
             return redirect(url_for('signup'))
 
+        display_name = name or email.split('@')[0]
         conn = get_db_connection()
         if conn is not None:
             try:
                 with conn.cursor() as cursor:
-                    cursor.execute("SELECT * FROM users WHERE email=%s OR phone=%s", (email, phone))
+                    cursor.execute(
+                        "SELECT id FROM users WHERE LOWER(email)=%s OR (%s != '' AND phone=%s)",
+                        (email, phone, phone)
+                    )
                     if cursor.fetchone():
                         flash("Account with this email or phone already exists. Please login! / इस ईमेल या फ़ोन से खाता पहले से मौजूद है। कृपया लॉगिन करें!", "info")
                         return redirect(url_for('login'))
@@ -1007,11 +1039,11 @@ def signup():
                     cursor.execute("""
                         INSERT INTO users (name, email, phone, password)
                         VALUES (%s, %s, %s, %s)
-                    """, (name or email.split('@')[0], email, phone, password))
+                    """, (display_name, email, phone, password))
                     conn.commit()
                     session.clear()
                     session['user'] = email
-                    session['user_name'] = name or email.split('@')[0]
+                    session['user_name'] = display_name
                     flash("Account created successfully! Welcome to Shubhlo 🎉", "success")
                     return redirect(url_for('home'))
             except Exception as e:
@@ -1020,23 +1052,36 @@ def signup():
             finally:
                 conn.close()
 
-        # Fallback Mock Users mode
-        mock_users = session.get('mock_users', [
-            {'name': 'Demo User', 'email': 'user@shubhlo.com', 'phone': '9876543210', 'password': 'user123'}
-        ])
-        if is_email_or_phone_registered(email, phone) or any(u.get('email') == email or (phone and u.get('phone') == phone) for u in mock_users):
+        # Fallback Mock Users mode (multi-worker persistent)
+        import datetime
+        load_fallback_data()
+        mock_users = list(session.get('mock_users', []))
+        if is_email_or_phone_registered(email, phone) or any(
+            str(u.get('email', '')).strip().lower() == email or (phone and str(u.get('phone', '')).strip() == phone)
+            for u in mock_users
+        ):
             flash("Account with this email or phone already exists. Please login! / इस ईमेल या फ़ोन से खाता पहले से मौजूद है। कृपया लॉगिन करें!", "info")
             return redirect(url_for('login'), code=303)
 
+        all_u_ids = [
+            int(u.get('id', 0) or 0)
+            for u in (GLOBAL_REGISTERED_USERS + mock_users)
+            if str(u.get('id', '')).isdigit()
+        ]
+        new_u_id = max(all_u_ids, default=100) + 1
         new_u = {
+            'id': new_u_id,
             'name': name or email.split('@')[0].capitalize(),
             'email': email,
             'phone': phone,
-            'password': password
+            'password': password,
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
         mock_users.append(new_u)
-        if not any(u['email'] == email for u in GLOBAL_REGISTERED_USERS):
+        if not any(str(u.get('email', '')).strip().lower() == email for u in GLOBAL_REGISTERED_USERS):
             GLOBAL_REGISTERED_USERS.append(new_u)
+        save_fallback_data()
+
         session.clear()
         session['mock_users'] = mock_users
         session['user'] = email
@@ -1350,61 +1395,81 @@ def admin_dashboard():
     bookings = []
     sms_logs = []
     all_vendors = []
+    customers = []
     contact_messages = []
     allowed_locations = []
 
     if conn is not None:
         try:
             with conn.cursor() as cursor:
-                # Fetch all bookings
-                cursor.execute("SELECT * FROM booking ORDER BY created_at DESC")
-                bookings = cursor.fetchall()
+                try:
+                    cursor.execute("SELECT * FROM booking ORDER BY created_at DESC")
+                    bookings = cursor.fetchall()
+                    for b in bookings:
+                        try:
+                            cursor.execute(
+                                "SELECT vendor_name, service_type, status, verified_at FROM booking_verification WHERE booking_id=%s",
+                                (b['id'],)
+                            )
+                            b['verifications'] = cursor.fetchall()
+                        except Exception:
+                            b['verifications'] = []
+                except Exception as e:
+                    print(f"Error fetching admin bookings: {e}")
 
-                # For each booking, fetch verification records
-                for b in bookings:
-                    cursor.execute(
-                        "SELECT vendor_name, service_type, status, verified_at FROM booking_verification WHERE booking_id=%s",
-                        (b['id'],)
-                    )
-                    b['verifications'] = cursor.fetchall()
+                try:
+                    cursor.execute("SELECT * FROM simulated_sms ORDER BY created_at DESC")
+                    sms_logs = cursor.fetchall()
+                except Exception:
+                    try:
+                        cursor.execute("SELECT * FROM sent_sms ORDER BY created_at DESC")
+                        sms_logs = cursor.fetchall()
+                    except Exception as e:
+                        print(f"Error fetching admin SMS logs: {e}")
 
-                # Fetch all simulated SMS logs
-                cursor.execute("SELECT * FROM simulated_sms ORDER BY created_at DESC")
-                sms_logs = cursor.fetchall()
+                try:
+                    cursor.execute("SELECT * FROM vendor ORDER BY id DESC")
+                    all_vendors = cursor.fetchall()
+                except Exception as e:
+                    print(f"Error fetching admin vendors: {e}")
 
-                # Fetch all vendors for Admin Approval & Verification
-                cursor.execute("SELECT * FROM vendor ORDER BY created_at DESC")
-                all_vendors = cursor.fetchall()
+                try:
+                    cursor.execute("SELECT id, name, email, phone, created_at FROM users ORDER BY id DESC")
+                    customers = cursor.fetchall()
+                except Exception as e:
+                    print(f"Error fetching admin customers: {e}")
 
-                # Fetch contact messages (Feedback/Complaints/Enquiries)
-                cursor.execute("SELECT * FROM contact_messages ORDER BY created_at DESC")
-                contact_messages = cursor.fetchall()
+                try:
+                    cursor.execute("SELECT * FROM contact_messages ORDER BY created_at DESC")
+                    contact_messages = cursor.fetchall()
+                except Exception as e:
+                    print(f"Error fetching admin contact messages: {e}")
 
-                # Fetch allowed locations
-                cursor.execute("SELECT * FROM permitted_locations ORDER BY state, district, tehsil")
-                allowed_locations = cursor.fetchall()
-        except Exception as e:
-            print(f"Error fetching admin dashboard data: {e}")
+                try:
+                    cursor.execute("SELECT * FROM permitted_locations ORDER BY state, district, tehsil")
+                    allowed_locations = cursor.fetchall()
+                except Exception as e:
+                    print(f"Error fetching admin locations: {e}")
         finally:
             conn.close()
     else:
         # Fallback simulation
-        mock_bookings = session.get('mock_bookings', [])
+        load_fallback_data()
+        mock_bookings = session.get('mock_bookings', []) or GLOBAL_REGISTERED_BOOKINGS
         import copy
         bookings = copy.deepcopy(mock_bookings)
-        mock_verifications = session.get('mock_verifications', [])
-        
+        mock_verifications = session.get('mock_verifications', []) or GLOBAL_MOCK_VERIFICATIONS
+
         for b in bookings:
             b['verifications'] = [
-                v for v in mock_verifications if v['booking_id'] == b['id']
+                v for v in mock_verifications if v.get('booking_id') == b.get('id')
             ]
-            
-        sms_logs = session.get('mock_sms', [])
-        sms_logs = copy.deepcopy(sms_logs)
+
+        sms_logs = copy.deepcopy(session.get('mock_sms', []))
         session_vendors = session.get('mock_vendors')
         all_vendors = list(session_vendors) if session_vendors is not None else list(GLOBAL_REGISTERED_VENDORS)
-        contact_messages = session.get('mock_contact_messages', [])
-        contact_messages = copy.deepcopy(contact_messages)
+        customers = get_fallback_customers()
+        contact_messages = copy.deepcopy(session.get('mock_contact_messages', []))
 
         # Mock locations
         if 'mock_allowed_locations' not in session:
@@ -1421,11 +1486,16 @@ def admin_dashboard():
             session.modified = True
         allowed_locations = session['mock_allowed_locations']
 
+    if not customers:
+        customers = get_fallback_customers()
+
     return render_template(
         'admin_dashboard.html',
         bookings=bookings,
         sms_logs=sms_logs,
         all_vendors=all_vendors,
+        customers=customers,
+        total_customers=len(customers),
         contact_messages=contact_messages,
         allowed_locations=allowed_locations,
         total_bookings=len(bookings)
@@ -5143,24 +5213,32 @@ def owner_dashboard():
     if conn is not None:
         try:
             with conn.cursor() as cursor:
-                cursor.execute("SELECT * FROM vendor ORDER BY id DESC")
-                db_vendors = cursor.fetchall()
-                cursor.execute("SELECT * FROM booking ORDER BY id DESC")
-                db_bookings = cursor.fetchall()
-                cursor.execute("SELECT * FROM users ORDER BY id DESC")
-                db_customers = cursor.fetchall()
-        except Exception as e:
-            print(f"Error loading owner dashboard DB data: {e}")
+                try:
+                    cursor.execute("SELECT * FROM vendor ORDER BY id DESC")
+                    db_vendors = cursor.fetchall()
+                except Exception as e:
+                    print(f"Error loading owner vendors: {e}")
+                try:
+                    cursor.execute("SELECT * FROM booking ORDER BY id DESC")
+                    db_bookings = cursor.fetchall()
+                except Exception as e:
+                    print(f"Error loading owner bookings: {e}")
+                try:
+                    cursor.execute("SELECT id, name, email, phone, created_at FROM users ORDER BY id DESC")
+                    db_customers = cursor.fetchall()
+                except Exception as e:
+                    print(f"Error loading owner customers: {e}")
         finally:
             conn.close()
             
     if not db_vendors:
+        load_fallback_data()
         session_vendors = session.get('mock_vendors')
         db_vendors = list(session_vendors) if session_vendors is not None else list(GLOBAL_REGISTERED_VENDORS)
     if not db_bookings:
-        db_bookings = session.get('mock_bookings', [])
+        db_bookings = session.get('mock_bookings', []) or list(GLOBAL_REGISTERED_BOOKINGS)
     if not db_customers:
-        db_customers = session.get('customers', session.get('mock_customers', []))
+        db_customers = get_fallback_customers()
         
     all_tickets = session.get('mock_tickets', [
         {
@@ -6102,6 +6180,7 @@ def admin_delete_customer(user_id=1):
         u for u in GLOBAL_REGISTERED_USERS
         if not (str(u.get('id')) == str(user_id) or (target_email and u.get('email') == target_email) or (target_phone and u.get('phone') == target_phone))
     ]
+    save_fallback_data()
 
     mock_users = session.get('mock_users', [])
     if mock_users:
