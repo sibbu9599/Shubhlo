@@ -6,7 +6,7 @@
   {% include 'platform_head.html' %}
   <title>Customer Login - Shubhlo Platform</title>
   <meta name="description" content="Log in to your Shubhlo account to manage event bookings, track vendors, and view custom packages.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=55">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -118,6 +118,8 @@
       transition: all 0.25s ease;
       box-sizing: border-box;
       outline: none;
+      -webkit-appearance: none;
+      appearance: none;
     }
 
     .form-control:focus {
@@ -298,14 +300,14 @@
         <div class="form-group">
           <label for="email">Email Address</label>
           <div class="input-wrapper">
-            <input type="email" id="email" name="email" class="form-control" placeholder="user@example.com" required>
+            <input type="email" id="email" name="email" class="form-control" placeholder="user@example.com" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" required>
           </div>
         </div>
 
         <div class="form-group">
           <label for="password">Password</label>
           <div class="input-wrapper">
-            <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" required>
+            <input type="password" id="password" name="password" class="form-control" placeholder="Enter your password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
           </div>
         </div>
 

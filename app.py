@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, has_request_context, send_from_directory
+from werkzeug.middleware.proxy_fix import ProxyFix
 import pymysql
 import os
 try:
@@ -10,7 +11,10 @@ import random
 import json
 
 app = Flask(__name__)
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
 app.secret_key = "shubhlo_super_secret_key"
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+app.config['SESSION_COOKIE_HTTPONLY'] = True
 
 UPLOAD_FOLDER = 'static/uploads'
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
@@ -946,15 +950,15 @@ def login():
             return render_template('login.html')
 
         # Owner Special Account
-        if email == "owner@shubhlo.com" and password == "owner123":
-            session['admin'] = email
+        if email.lower() == "owner@shubhlo.com" and password == "owner123":
+            session['admin'] = "owner@shubhlo.com"
             session['is_owner'] = True
             flash("Welcome Master Owner! Full system control activated. 👑", "success")
             return redirect(url_for('owner_dashboard'))
 
         # Admin Special Account
-        if email == "admin@shubhlo.com" and password == "admin123":
-            session['admin'] = email
+        if email.lower() == "admin@shubhlo.com" and password == "admin123":
+            session['admin'] = "admin@shubhlo.com"
             flash("Welcome Admin!", "success")
             return redirect(url_for('admin_dashboard'))
 
@@ -5079,10 +5083,10 @@ def admin_resolve_ticket(ticket_id):
 @app.route('/owner/login', methods=['GET', 'POST'])
 def owner_login():
     if request.method == 'POST':
-        email = request.form.get('email')
-        password = request.form.get('password')
+        email = (request.form.get('email') or '').strip().lower()
+        password = (request.form.get('password') or '').strip()
         if email == "owner@shubhlo.com" and password == "owner123":
-            session['admin'] = email
+            session['admin'] = "owner@shubhlo.com"
             session['is_owner'] = True
             flash("Welcome Master Owner! Full system control activated.", "success")
             return redirect(url_for('owner_dashboard'))

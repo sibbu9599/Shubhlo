@@ -91,6 +91,8 @@
         style.overflowX === 'auto' ||
         style.overflowX === 'scroll'
       ) {
+        parent.style.webkitOverflowScrolling = 'touch';
+        parent.style.overscrollBehaviorX = 'contain';
         return;
       }
       var wrapper = document.createElement('div');
