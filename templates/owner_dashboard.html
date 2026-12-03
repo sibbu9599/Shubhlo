@@ -443,6 +443,9 @@
           <a href="#events-managed-section" style="background: rgba(16, 185, 129, 0.2); color: #4ade80; border: 1px solid #22c55e; padding: 6px 14px; border-radius: 8px; text-decoration: none; font-size: 12.5px; font-weight: bold; display: inline-flex; align-items: center; gap: 6px;">
             🎉 Events Managed ➔
           </a>
+          <a href="#rating-control-section" style="background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid #f59e0b; padding: 6px 14px; border-radius: 8px; text-decoration: none; font-size: 12.5px; font-weight: bold; display: inline-flex; align-items: center; gap: 6px;">
+            ⭐ Editable Rating Panel ➔
+          </a>
         </div>
       </div>
 
@@ -743,6 +746,18 @@
           {% endif %}
         </div>
       </div>
+
+      <div class="stat-card">
+        <div class="stat-label">Customer Rating</div>
+        <div class="stat-val" style="color: #fbbf24;" id="ownerStatPlatformRating">{{ rating_stats.rating_display if rating_stats else '0.0' }} / 5 ⭐</div>
+        <div class="stat-sub">
+          {% if rating_stats and rating_stats.mode == 'CUSTOM' %}
+            Editable Owner Score Synced
+          {% else %}
+            Live Avg ({{ rating_stats.review_count if rating_stats else 0 }} Reviews)
+          {% endif %}
+        </div>
+      </div>
     </div>
 
     <!-- Total Number of Events Managed Control Section -->
@@ -800,6 +815,108 @@
             🔄 Auto-Sync with Live Bookings ({{ events_stats.live_total if events_stats else 0 }})
           </button>
         </form>
+      </div>
+    </div>
+
+    <!-- Editable Rating & Customer Reviews Control Panel -->
+    <div class="switchboard-card" id="rating-control-section" style="border: 1.5px solid rgba(251, 191, 36, 0.45); background: linear-gradient(135deg, #1e293b, #0f172a);">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid #334155; padding-bottom: 12px;">
+        <div>
+          <h3 style="margin: 0; border-bottom: none; padding-bottom: 0; color: #fbbf24;">⭐ Editable Rating & Reviews Control Panel (रेटिंग संपादन पैनल)</h3>
+          <p style="color: #94a3b8; font-size: 13.5px; margin: 6px 0 0 0;">
+            Edit the overall <strong>Customer Rating</strong> displayed on the Home page or edit/remove individual customer reviews.
+          </p>
+        </div>
+        <span class="badge-status {% if rating_stats and rating_stats.mode == 'CUSTOM' %}badge-yellow{% else %}badge-green{% endif %}" style="font-size: 12px; padding: 6px 12px;">
+          {% if rating_stats and rating_stats.mode == 'CUSTOM' %}
+            ✏️ Custom Score Active
+          {% else %}
+            🔄 Auto-Synced with Reviews
+          {% endif %}
+        </span>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 14px; margin-bottom: 20px;">
+        <div style="background: #0f172a; border: 1.5px solid rgba(251, 191, 36, 0.45); border-radius: 12px; padding: 16px; text-align: center;">
+          <span style="font-size: 11px; text-transform: uppercase; color: #fbbf24; font-weight: 800; display: block; margin-bottom: 4px;">Shown on Home Page</span>
+          <strong id="ownerEditableRatingDisplay" style="font-size: 26px; color: #ffffff; font-family: 'Outfit', sans-serif;">{{ rating_stats.rating_display if rating_stats else '0.0' }} / 5 ⭐</strong>
+        </div>
+        <div style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 16px; text-align: center;">
+          <span style="font-size: 11px; text-transform: uppercase; color: #94a3b8; font-weight: 800; display: block; margin-bottom: 4px;">Reviews Average</span>
+          <strong style="font-size: 26px; color: #38bdf8; font-family: 'Outfit', sans-serif;">{{ rating_stats.live_avg_display if rating_stats else '0.0' }} / 5</strong>
+        </div>
+        <div style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 16px; text-align: center;">
+          <span style="font-size: 11px; text-transform: uppercase; color: #4ade80; font-weight: 800; display: block; margin-bottom: 4px;">Submitted Reviews</span>
+          <strong style="font-size: 26px; color: #4ade80; font-family: 'Outfit', sans-serif;">{{ rating_stats.review_count if rating_stats else 0 }}</strong>
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; background: #0f172a; padding: 18px; border-radius: 12px; border: 1px solid #334155; margin-bottom: 20px;">
+        <form action="{{ url_for('owner_update_platform_rating') }}" method="POST" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; flex: 1 1 300px; margin: 0;">
+          <div style="flex: 1 1 200px; min-width: 0;">
+            <label for="platformRatingInput" style="display: block; font-size: 12px; color: #94a3b8; font-weight: 800; margin-bottom: 6px; text-transform: uppercase;">
+              Edit Customer Rating (0.0 – 5.0 ⭐)
+            </label>
+            <input type="number" id="platformRatingInput" name="platform_rating_score" min="0" max="5" step="0.1" required value="{{ rating_stats.rating_display if rating_stats else '0.0' }}" style="width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: white; font-size: 15px; font-weight: 700; box-sizing: border-box;">
+          </div>
+          <button type="submit" name="action" value="save" class="btn-action-sm btn-approve" style="padding: 11px 20px; font-size: 13.5px;">
+            💾 Save Rating & Sync to Home
+          </button>
+        </form>
+        <form action="{{ url_for('owner_update_platform_rating') }}" method="POST" style="margin: 0;">
+          <input type="hidden" name="action" value="reset_auto">
+          <button type="submit" class="btn-action-sm" style="background: #334155; color: #e2e8f0; border: 1px solid #475569; padding: 11px 16px; font-size: 13px;">
+            🔄 Auto-Sync from Reviews ({{ rating_stats.live_avg_display if rating_stats else '0.0' }})
+          </button>
+        </form>
+      </div>
+
+      <div style="overflow-x: auto;">
+        <table class="owner-table">
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Vendor</th>
+              <th>Customer</th>
+              <th>Stars (1–5) & Feedback</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% if customer_reviews and customer_reviews|length > 0 %}
+              {% for rev in customer_reviews %}
+                {% set rev_id = rev.id or loop.index %}
+                <tr>
+                  <td>#{{ rev_id }}</td>
+                  <td><strong style="color: white;">{{ rev.vendor_name or 'Vendor' }}</strong></td>
+                  <td style="color: #94a3b8;">{{ rev.customer_name or 'Customer' }}</td>
+                  <td>
+                    <form action="{{ url_for('owner_update_review', review_id=rev_id) }}" method="POST" id="editReviewForm{{ rev_id }}" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0;">
+                      <select name="stars" style="padding: 7px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #fbbf24; font-weight: 700; font-size: 13px;">
+                        {% for s in [5, 4, 3, 2, 1] %}
+                          <option value="{{ s }}" {% if (rev.stars | int) == s %}selected{% endif %}>{{ s }} ⭐</option>
+                        {% endfor %}
+                      </select>
+                      <input type="text" name="feedback" value="{{ rev.feedback or rev.review_text or '' }}" placeholder="Customer feedback..." style="flex: 1 1 180px; min-width: 0; padding: 7px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 13px;">
+                      <button type="submit" class="btn-action-sm btn-approve" style="padding: 7px 12px; font-size: 12px;">💾 Update</button>
+                    </form>
+                  </td>
+                  <td>
+                    <form action="{{ url_for('owner_delete_review', review_id=rev_id) }}" method="POST" style="margin: 0;" onsubmit="return confirm('Delete customer review #{{ rev_id }}?');">
+                      <button type="submit" class="btn-action-sm btn-reject" style="padding: 7px 12px; font-size: 12px;">🗑️ Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              {% endfor %}
+            {% else %}
+              <tr>
+                <td colspan="5" style="text-align: center; color: #94a3b8; padding: 20px;">
+                  ⭐ No individual customer reviews submitted yet. Use the rating editor above to update the Home page Customer Rating directly.
+                </td>
+              </tr>
+            {% endif %}
+          </tbody>
+        </table>
       </div>
     </div>
 

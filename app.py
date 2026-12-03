@@ -867,15 +867,109 @@ def get_events_managed_stats(bookings=None):
     }
 
 
+def get_fallback_rating_list():
+    """Return customer review dicts stored in fallback store cleanly."""
+    load_fallback_data()
+    if isinstance(GLOBAL_VENDOR_RATINGS, dict):
+        return list(GLOBAL_VENDOR_RATINGS.get('reviews', []) or [])
+    if isinstance(GLOBAL_VENDOR_RATINGS, list):
+        return list(GLOBAL_VENDOR_RATINGS)
+    return []
+
+
+def set_fallback_rating_list(reviews):
+    """Persist customer review list inside GLOBAL_VENDOR_RATINGS and fallback_data.json."""
+    global GLOBAL_VENDOR_RATINGS
+    if not isinstance(GLOBAL_VENDOR_RATINGS, dict):
+        GLOBAL_VENDOR_RATINGS = {}
+    GLOBAL_VENDOR_RATINGS['reviews'] = list(reviews)
+    save_fallback_data()
+
+
+def get_all_customer_ratings():
+    """Return canonical list of customer reviews from DB or fallback store."""
+    conn = get_db_connection()
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM rating ORDER BY id DESC")
+                rows = cursor.fetchall()
+                if rows is not None:
+                    return rows
+        except Exception as e:
+            print(f"Error loading customer ratings: {e}")
+        finally:
+            conn.close()
+
+    fallback_reviews = get_fallback_rating_list()
+    sess_reviews = list(session.get('mock_vendor_ratings', []) or []) if has_request_context() else []
+    merged = []
+    seen = set()
+    next_id = 1
+    for item in list(reversed(fallback_reviews)) + list(reversed(sess_reviews)):
+        if not isinstance(item, dict):
+            continue
+        r = dict(item)
+        if not r.get('id'):
+            r['id'] = next_id
+            next_id += 1
+        key = (str(r.get('id')), str(r.get('vendor_name', '')).lower(), str(r.get('stars', '')))
+        if key not in seen:
+            seen.add(key)
+            merged.append(r)
+    return merged
+
+
+def get_platform_rating_stats(reviews=None):
+    """Compute live customer review average and the active Home page Customer Rating."""
+    if reviews is None:
+        reviews = get_all_customer_ratings()
+
+    stars = []
+    for r in reviews:
+        try:
+            val = float(r.get('stars', 0))
+            if 0 < val <= 5:
+                stars.append(val)
+        except Exception:
+            pass
+
+    live_avg = round(sum(stars) / len(stars), 1) if stars else 0.0
+
+    setting_val, _ = get_system_setting('platform_rating_score')
+    is_custom = False
+    custom_val = None
+    if setting_val not in ('OFF', 'AUTO', ''):
+        try:
+            parsed = float(setting_val)
+            if 0.0 <= parsed <= 5.0:
+                is_custom = True
+                custom_val = round(parsed, 1)
+        except Exception:
+            pass
+
+    active_val = custom_val if is_custom else live_avg
+    return {
+        'rating_value': active_val,
+        'rating_display': f"{active_val:.1f}",
+        'live_avg': live_avg,
+        'live_avg_display': f"{live_avg:.1f}",
+        'review_count': len(reviews),
+        'mode': 'CUSTOM' if is_custom else 'AUTO'
+    }
+
+
 @app.route('/')
 @app.route('/home')
 def home():
     vendors_count = len(get_owner_vendor_records())
     events_stats = get_events_managed_stats()
+    rating_stats = get_platform_rating_stats()
     return render_template(
         'home.html',
         verified_vendors_count=vendors_count,
-        events_managed_count=events_stats['total_managed']
+        events_managed_count=events_stats['total_managed'],
+        customer_rating=rating_stats['rating_display']
     )
 
 
@@ -883,7 +977,8 @@ def home():
 def api_vendor_count():
     return jsonify({
         'count': len(get_owner_vendor_records()),
-        'events_managed': get_events_managed_stats()['total_managed']
+        'events_managed': get_events_managed_stats()['total_managed'],
+        'customer_rating': get_platform_rating_stats()['rating_display']
     })
 
 @app.route('/api')
@@ -4892,7 +4987,7 @@ def admin_reset_all_data():
     global GLOBAL_REGISTERED_VENDORS, GLOBAL_REGISTERED_USERS, GLOBAL_VENDOR_RATINGS
     GLOBAL_REGISTERED_VENDORS = []
     GLOBAL_REGISTERED_USERS = []
-    GLOBAL_VENDOR_RATINGS = []
+    GLOBAL_VENDOR_RATINGS = {}
 
     session.pop('mock_bookings', None)
     session.pop('mock_vendors', None)
@@ -4934,14 +5029,23 @@ def rating():
             finally:
                 conn.close()
         else:
+            load_fallback_data()
             if 'mock_vendor_ratings' not in session:
                 session['mock_vendor_ratings'] = []
-            session['mock_vendor_ratings'].append({
+            existing_reviews = get_fallback_rating_list()
+            next_r_id = max((int(r.get('id', 0) or 0) for r in existing_reviews if str(r.get('id', '')).isdigit()), default=0) + 1
+            new_review = {
+                'id': next_r_id,
                 'booking_id': int(booking_id),
                 'vendor_name': v_name,
+                'customer_name': c_name,
                 'stars': int(stars_val),
-                'feedback': review_text
-            })
+                'feedback': review_text,
+                'review_text': review_text
+            }
+            session['mock_vendor_ratings'].append(new_review)
+            existing_reviews.append(new_review)
+            set_fallback_rating_list(existing_reviews)
             session.modified = True
             flash(f"Thank you! Your rating for '{v_name}' has been recorded ⭐", "success")
         
@@ -5355,6 +5459,8 @@ def owner_dashboard():
         db_customers = get_fallback_customers()
 
     events_stats = get_events_managed_stats(db_bookings)
+    customer_reviews = get_all_customer_ratings()
+    rating_stats = get_platform_rating_stats(customer_reviews)
         
     all_tickets = session.get('mock_tickets', [
         {
@@ -5423,6 +5529,8 @@ def owner_dashboard():
         total_vendors=len(db_vendors),
         total_customers=len(db_customers),
         events_stats=events_stats,
+        customer_reviews=customer_reviews,
+        rating_stats=rating_stats,
         total_gross_volume=total_gross_volume,
         total_deposits_collected=total_deposits_collected,
         commission_rate=commission_rate,
@@ -5433,6 +5541,109 @@ def owner_dashboard():
         allow_vendor_registration_status=allow_vendor_val,
         allow_vendor_registration_msg=allow_vendor_msg
     )
+
+@app.route('/owner/update_platform_rating', methods=['POST'])
+def owner_update_platform_rating():
+    if not (session.get('is_owner') or session.get('admin')):
+        flash("Unauthorized access. Owner login required.", "danger")
+        return redirect(url_for('login'))
+
+    load_fallback_data()
+    action = request.form.get('action', 'save').strip()
+    if action == 'reset_auto':
+        set_system_setting('platform_rating_score', 'AUTO')
+        flash("Customer Rating reset to Auto-Sync from live reviews! / रेटिंग लाइव रिव्यू से सिंक हो गई है!", "success")
+        return redirect(url_for('owner_dashboard') + "#rating-control-section")
+
+    raw_val = (request.form.get('platform_rating_score') or '').strip()
+    try:
+        val = float(raw_val)
+    except ValueError:
+        val = -1.0
+
+    if val < 0.0 or val > 5.0:
+        flash("Please enter a valid rating between 0.0 and 5.0. / कृपया 0.0 से 5.0 के बीच रेटिंग दर्ज करें।", "danger")
+        return redirect(url_for('owner_dashboard') + "#rating-control-section")
+
+    rounded = round(val, 1)
+    set_system_setting('platform_rating_score', f"{rounded:.1f}")
+    flash(f"Customer Rating updated to {rounded:.1f} / 5 ⭐ (synced with Home page)! / रेटिंग {rounded:.1f} / 5 अपडेट हो गई!", "success")
+    return redirect(url_for('owner_dashboard') + "#rating-control-section")
+
+
+@app.route('/owner/review/update/<int:review_id>', methods=['POST'])
+def owner_update_review(review_id):
+    if not (session.get('is_owner') or session.get('admin')):
+        flash("Unauthorized access. Owner login required.", "danger")
+        return redirect(url_for('login'))
+
+    try:
+        stars = max(1, min(5, int(request.form.get('stars', 5))))
+    except ValueError:
+        stars = 5
+    feedback_text = (request.form.get('feedback') or '').strip()
+
+    conn = get_db_connection()
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                try:
+                    cursor.execute("UPDATE rating SET stars=%s, feedback=%s, review_text=%s WHERE id=%s", (stars, feedback_text, feedback_text, review_id))
+                except Exception:
+                    cursor.execute("UPDATE rating SET stars=%s, review_text=%s WHERE id=%s", (stars, feedback_text, review_id))
+                conn.commit()
+        except Exception as e:
+            flash(f"Error updating review: {e}", "danger")
+        finally:
+            conn.close()
+
+    load_fallback_data()
+    reviews = get_fallback_rating_list()
+    for r in reviews:
+        if str(r.get('id')) == str(review_id):
+            r['stars'] = stars
+            r['feedback'] = feedback_text
+            r['review_text'] = feedback_text
+    set_fallback_rating_list(reviews)
+    if 'mock_vendor_ratings' in session:
+        for r in session['mock_vendor_ratings']:
+            if str(r.get('id')) == str(review_id):
+                r['stars'] = stars
+                r['feedback'] = feedback_text
+                r['review_text'] = feedback_text
+        session.modified = True
+
+    flash(f"Customer Review #{review_id} updated ({stars} ⭐)! / रिव्यू #{review_id} सफलतापूर्वक अपडेट हो गया!", "success")
+    return redirect(url_for('owner_dashboard') + "#rating-control-section")
+
+
+@app.route('/owner/review/delete/<int:review_id>', methods=['POST'])
+def owner_delete_review(review_id):
+    if not (session.get('is_owner') or session.get('admin')):
+        flash("Unauthorized access. Owner login required.", "danger")
+        return redirect(url_for('login'))
+
+    conn = get_db_connection()
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("DELETE FROM rating WHERE id=%s", (review_id,))
+                conn.commit()
+        except Exception as e:
+            flash(f"Error deleting review: {e}", "danger")
+        finally:
+            conn.close()
+
+    load_fallback_data()
+    reviews = [r for r in get_fallback_rating_list() if str(r.get('id')) != str(review_id)]
+    set_fallback_rating_list(reviews)
+    if 'mock_vendor_ratings' in session:
+        session['mock_vendor_ratings'] = [r for r in session['mock_vendor_ratings'] if str(r.get('id')) != str(review_id)]
+        session.modified = True
+
+    flash(f"Customer Review #{review_id} deleted! / रिव्यू #{review_id} हटा दिया गया!", "success")
+    return redirect(url_for('owner_dashboard') + "#rating-control-section")
+
 
 @app.route('/owner/update_events_managed', methods=['POST'])
 def owner_update_events_managed():
@@ -6174,7 +6385,9 @@ def get_vendor_rating_stats(vendor_name):
     except Exception:
         sess_ratings = []
 
-    all_mock_ratings = sess_ratings + GLOBAL_VENDOR_RATINGS
+    load_fallback_data()
+    fallback_pool = get_fallback_rating_list()
+    all_mock_ratings = sess_ratings + fallback_pool
     matched_mock = [
         r for r in all_mock_ratings
         if str(r.get('vendor_name', '')).strip().lower() == clean_name

@@ -1344,7 +1344,7 @@
         <p>Allowed Locations</p>
       </div>
       <div class="stat-item">
-        <h3>4.9 / 5 ⭐</h3>
+        <h3 id="homeCustomerRating">{{ customer_rating if customer_rating is defined else '0.0' }} / 5 ⭐</h3>
         <p>Customer Rating</p>
       </div>
     </div>
@@ -2015,11 +2015,12 @@
       }
     });
 
-    // --- 5. Keep Verified Vendors & Events Managed Counts Synced with Owner Panel ---
+    // --- 5. Keep Verified Vendors, Events Managed & Customer Rating Synced with Owner Panel ---
     function syncHomeVendorCount() {
       var vEl = document.getElementById('homeVerifiedVendorsCount');
       var eEl = document.getElementById('homeEventsManagedCount');
-      if (!vEl && !eEl) return;
+      var rEl = document.getElementById('homeCustomerRating');
+      if (!vEl && !eEl && !rEl) return;
       fetch('/api/vendor-count', { cache: 'no-store' })
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(data) {
@@ -2029,6 +2030,9 @@
           }
           if (eEl && typeof data.events_managed === 'number') {
             eEl.textContent = String(data.events_managed);
+          }
+          if (rEl && data.customer_rating !== undefined) {
+            rEl.textContent = String(data.customer_rating) + ' / 5 ⭐';
           }
         })
         .catch(function() {});
