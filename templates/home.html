@@ -1336,7 +1336,7 @@
         <p>Verified Vendors</p>
       </div>
       <div class="stat-item">
-        <h3>1,200+</h3>
+        <h3 id="homeEventsManagedCount">{{ events_managed_count if events_managed_count is defined else 0 }}</h3>
         <p>Events Managed</p>
       </div>
       <div class="stat-item">
@@ -2015,15 +2015,20 @@
       }
     });
 
-    // --- 5. Keep Verified Vendors Count Synced with Owner Panel ---
+    // --- 5. Keep Verified Vendors & Events Managed Counts Synced with Owner Panel ---
     function syncHomeVendorCount() {
-      var el = document.getElementById('homeVerifiedVendorsCount');
-      if (!el) return;
+      var vEl = document.getElementById('homeVerifiedVendorsCount');
+      var eEl = document.getElementById('homeEventsManagedCount');
+      if (!vEl && !eEl) return;
       fetch('/api/vendor-count', { cache: 'no-store' })
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(data) {
-          if (data && typeof data.count === 'number') {
-            el.textContent = String(data.count);
+          if (!data) return;
+          if (vEl && typeof data.count === 'number') {
+            vEl.textContent = String(data.count);
+          }
+          if (eEl && typeof data.events_managed === 'number') {
+            eEl.textContent = String(data.events_managed);
           }
         })
         .catch(function() {});

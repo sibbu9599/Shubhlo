@@ -814,16 +814,77 @@ def get_owner_vendor_records():
     return list(GLOBAL_REGISTERED_VENDORS)
 
 
+def get_owner_booking_records():
+    """Return the canonical booking list synced between Home stats and Master Owner Panel."""
+    conn = get_db_connection()
+    db_bookings = []
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM booking ORDER BY id DESC")
+                db_bookings = cursor.fetchall()
+        except Exception as e:
+            print(f"Error loading owner bookings: {e}")
+        finally:
+            conn.close()
+
+    if db_bookings:
+        return db_bookings
+
+    load_fallback_data()
+    return list(GLOBAL_REGISTERED_BOOKINGS)
+
+
+def get_events_managed_stats(bookings=None):
+    """Compute live event metrics and the active Total Events Managed count."""
+    if bookings is None:
+        bookings = get_owner_booking_records()
+    live_total = len(bookings)
+    confirmed_count = sum(
+        1 for b in bookings
+        if (b.get('booking_status') == 'Confirmed' or b.get('status') == 'Confirmed')
+    )
+    completed_otp_count = sum(
+        1 for b in bookings
+        if b.get('is_otp_verified') or any(
+            v.get('status') == 'Verified' for v in (b.get('verifications') or [])
+        )
+    )
+    pending_count = max(0, live_total - confirmed_count)
+
+    setting_val, _ = get_system_setting('events_managed_count')
+    is_custom = str(setting_val).strip().isdigit()
+    total_managed = int(setting_val) if is_custom else live_total
+
+    return {
+        'total_managed': total_managed,
+        'live_total': live_total,
+        'confirmed_count': confirmed_count,
+        'completed_otp_count': completed_otp_count,
+        'pending_count': pending_count,
+        'mode': 'CUSTOM' if is_custom else 'AUTO',
+        'override_value': str(setting_val) if is_custom else ''
+    }
+
+
 @app.route('/')
 @app.route('/home')
 def home():
     vendors_count = len(get_owner_vendor_records())
-    return render_template('home.html', verified_vendors_count=vendors_count)
+    events_stats = get_events_managed_stats()
+    return render_template(
+        'home.html',
+        verified_vendors_count=vendors_count,
+        events_managed_count=events_stats['total_managed']
+    )
 
 
 @app.route('/api/vendor-count')
 def api_vendor_count():
-    return jsonify({'count': len(get_owner_vendor_records())})
+    return jsonify({
+        'count': len(get_owner_vendor_records()),
+        'events_managed': get_events_managed_stats()['total_managed']
+    })
 
 @app.route('/api')
 @app.route('/api/index')
@@ -5275,17 +5336,12 @@ def owner_dashboard():
     
     conn = get_db_connection()
     db_vendors = get_owner_vendor_records()
-    db_bookings = []
+    db_bookings = get_owner_booking_records()
     db_customers = []
 
     if conn is not None:
         try:
             with conn.cursor() as cursor:
-                try:
-                    cursor.execute("SELECT * FROM booking ORDER BY id DESC")
-                    db_bookings = cursor.fetchall()
-                except Exception as e:
-                    print(f"Error loading owner bookings: {e}")
                 try:
                     cursor.execute("SELECT id, name, email, phone, created_at FROM users ORDER BY id DESC")
                     db_customers = cursor.fetchall()
@@ -5294,11 +5350,11 @@ def owner_dashboard():
         finally:
             conn.close()
 
-    if not db_bookings:
-        load_fallback_data()
-        db_bookings = session.get('mock_bookings', []) or list(GLOBAL_REGISTERED_BOOKINGS)
     if not db_customers:
+        load_fallback_data()
         db_customers = get_fallback_customers()
+
+    events_stats = get_events_managed_stats(db_bookings)
         
     all_tickets = session.get('mock_tickets', [
         {
@@ -5366,6 +5422,7 @@ def owner_dashboard():
         tickets=all_tickets,
         total_vendors=len(db_vendors),
         total_customers=len(db_customers),
+        events_stats=events_stats,
         total_gross_volume=total_gross_volume,
         total_deposits_collected=total_deposits_collected,
         commission_rate=commission_rate,
@@ -5376,6 +5433,30 @@ def owner_dashboard():
         allow_vendor_registration_status=allow_vendor_val,
         allow_vendor_registration_msg=allow_vendor_msg
     )
+
+@app.route('/owner/update_events_managed', methods=['POST'])
+def owner_update_events_managed():
+    if not (session.get('is_owner') or session.get('admin')):
+        flash("Unauthorized access. Owner login required.", "danger")
+        return redirect(url_for('login'))
+
+    load_fallback_data()
+    action = request.form.get('action', 'save').strip()
+    if action == 'reset_auto':
+        set_system_setting('events_managed_count', 'AUTO')
+        flash("Total Events Managed reset to Auto-Sync with Live Bookings! / इवेंट्स काउंट लाइव बुकिंग से सिंक हो गया है!", "success")
+        return redirect(url_for('owner_dashboard') + "#events-managed-section")
+
+    raw_val = (request.form.get('events_managed_count') or '').strip()
+    if not raw_val.isdigit():
+        flash("Please enter a valid non-negative whole number. / कृपया सही संख्या दर्ज करें।", "danger")
+        return redirect(url_for('owner_dashboard') + "#events-managed-section")
+
+    count_val = int(raw_val)
+    set_system_setting('events_managed_count', str(count_val))
+    flash(f"Total Events Managed updated to {count_val:,} (synced with Home page)! / कुल प्रबंधित इवेंट्स संख्या {count_val} अपडेट हो गई!", "success")
+    return redirect(url_for('owner_dashboard') + "#events-managed-section")
+
 
 @app.route('/owner/update_platform_commission', methods=['POST'])
 def owner_update_commission():
