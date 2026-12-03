@@ -517,7 +517,7 @@ GLOBAL_VENDOR_RATINGS = {}
 FALLBACK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'fallback_data.json')
 
 def load_fallback_data():
-    global GLOBAL_REGISTERED_USERS, GLOBAL_REGISTERED_VENDORS, GLOBAL_REGISTERED_BOOKINGS, GLOBAL_MOCK_VERIFICATIONS, GLOBAL_VENDOR_AVAILABILITY, GLOBAL_VENDOR_RATINGS, GLOBAL_SYSTEM_SETTINGS
+    global GLOBAL_REGISTERED_USERS, GLOBAL_REGISTERED_VENDORS, GLOBAL_REGISTERED_BOOKINGS, GLOBAL_MOCK_VERIFICATIONS, GLOBAL_VENDOR_AVAILABILITY, GLOBAL_VENDOR_RATINGS, GLOBAL_SYSTEM_SETTINGS, GLOBAL_PERMITTED_LOCATIONS
     if os.path.exists(FALLBACK_FILE):
         try:
             with open(FALLBACK_FILE, 'r', encoding='utf-8') as f:
@@ -531,6 +531,8 @@ def load_fallback_data():
                 GLOBAL_VENDOR_RATINGS.update(data.get('ratings', {}))
                 GLOBAL_SYSTEM_SETTINGS.clear()
                 GLOBAL_SYSTEM_SETTINGS.update(data.get('system_settings', {}))
+                if isinstance(data.get('permitted_locations'), list):
+                    GLOBAL_PERMITTED_LOCATIONS[:] = data['permitted_locations']
         except Exception as e:
             print(f"Error loading fallback data file: {e}")
 
@@ -543,7 +545,8 @@ def save_fallback_data():
             'verifications': GLOBAL_MOCK_VERIFICATIONS,
             'availability': GLOBAL_VENDOR_AVAILABILITY,
             'ratings': GLOBAL_VENDOR_RATINGS,
-            'system_settings': GLOBAL_SYSTEM_SETTINGS
+            'system_settings': GLOBAL_SYSTEM_SETTINGS,
+            'permitted_locations': GLOBAL_PERMITTED_LOCATIONS
         }
         os.makedirs(os.path.dirname(FALLBACK_FILE), exist_ok=True)
         with open(FALLBACK_FILE, 'w', encoding='utf-8') as f:
@@ -965,11 +968,14 @@ def home():
     vendors_count = len(get_owner_vendor_records())
     events_stats = get_events_managed_stats()
     rating_stats = get_platform_rating_stats()
+    active_locations = get_permitted_locations(only_active=True)
     return render_template(
         'home.html',
         verified_vendors_count=vendors_count,
         events_managed_count=events_stats['total_managed'],
-        customer_rating=rating_stats['rating_display']
+        customer_rating=rating_stats['rating_display'],
+        allowed_locations_count=len(active_locations),
+        active_locations=active_locations
     )
 
 
@@ -978,7 +984,8 @@ def api_vendor_count():
     return jsonify({
         'count': len(get_owner_vendor_records()),
         'events_managed': get_events_managed_stats()['total_managed'],
-        'customer_rating': get_platform_rating_stats()['rating_display']
+        'customer_rating': get_platform_rating_stats()['rating_display'],
+        'allowed_locations': len(get_permitted_locations(only_active=True))
     })
 
 @app.route('/api')
@@ -1893,30 +1900,6 @@ def admin_delete_allowed_location(loc_id):
         flash("Location permission removed successfully (Mock).", "success")
         
     return redirect(url_for('admin_dashboard'))
-
-def get_permitted_locations(only_active=False):
-    global GLOBAL_PERMITTED_LOCATIONS
-    conn = get_db_connection()
-    if conn is not None:
-        try:
-            with conn.cursor() as cursor:
-                query = "SELECT id, state, district, tehsil, COALESCE(is_active, 1) as is_active FROM permitted_locations"
-                if only_active:
-                    query += " WHERE is_active=1"
-                query += " ORDER BY state, district, tehsil"
-                cursor.execute(query)
-                rows = cursor.fetchall()
-                if rows:
-                    return rows
-        except Exception as e:
-            print(f"Error fetching permitted locations from DB: {e}")
-        finally:
-            conn.close()
-
-    locs = session.get('permitted_locations', GLOBAL_PERMITTED_LOCATIONS)
-    if only_active:
-        return [l for l in locs if l.get('is_active', 1) == 1]
-    return locs
 
 def get_allowed_locations_tree(only_active=True):
     locs = get_permitted_locations(only_active=only_active)
@@ -5891,7 +5874,8 @@ def get_permitted_locations(only_active=False):
         finally:
             conn.close()
 
-    locs = session.get('permitted_locations', GLOBAL_PERMITTED_LOCATIONS)
+    load_fallback_data()
+    locs = list(GLOBAL_PERMITTED_LOCATIONS)
     if only_active:
         return [l for l in locs if l.get('is_active', 1) == 1]
     return locs
@@ -5961,18 +5945,18 @@ def owner_add_location():
         finally:
             conn.close()
     else:
-        mock_locs = session.get('permitted_locations', GLOBAL_PERMITTED_LOCATIONS)
+        load_fallback_data()
         for teh in tehsils:
-            if any(str(m['state']).lower() == state.lower() and str(m['district']).lower() == district.lower() and str(m['tehsil']).lower() == teh.lower() for m in mock_locs):
+            if any(str(m['state']).lower() == state.lower() and str(m['district']).lower() == district.lower() and str(m['tehsil']).lower() == teh.lower() for m in GLOBAL_PERMITTED_LOCATIONS):
                 already_count += 1
             else:
-                new_id = 900 + len(mock_locs) + 1
-                new_loc = {'id': new_id, 'state': state, 'district': district, 'tehsil': teh, 'is_active': 1}
-                mock_locs.append(new_loc)
+                next_id = max((int(m.get('id', 0) or 0) for m in GLOBAL_PERMITTED_LOCATIONS if str(m.get('id', '')).isdigit()), default=900) + 1
+                new_loc = {'id': next_id, 'state': state, 'district': district, 'tehsil': teh, 'is_active': 1}
+                GLOBAL_PERMITTED_LOCATIONS.append(new_loc)
                 added_count += 1
-        GLOBAL_PERMITTED_LOCATIONS = list(mock_locs)
-        session['permitted_locations'] = mock_locs
-        session['mock_allowed_locations'] = mock_locs
+        save_fallback_data()
+        session['permitted_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
+        session['mock_allowed_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
         session.modified = True
 
     if added_count > 0:
@@ -6009,16 +5993,16 @@ def owner_toggle_location(loc_id):
         finally:
             conn.close()
     else:
-        mock_locs = session.get('permitted_locations', GLOBAL_PERMITTED_LOCATIONS)
-        for loc in mock_locs:
-            if loc.get('id') == loc_id:
+        load_fallback_data()
+        for loc in GLOBAL_PERMITTED_LOCATIONS:
+            if str(loc.get('id')) == str(loc_id):
                 loc_name = f"{loc['tehsil']} ({loc['district']})"
                 loc['is_active'] = 0 if loc.get('is_active', 1) == 1 else 1
                 new_status = loc['is_active']
                 break
-        GLOBAL_PERMITTED_LOCATIONS = list(mock_locs)
-        session['permitted_locations'] = mock_locs
-        session['mock_allowed_locations'] = mock_locs
+        save_fallback_data()
+        session['permitted_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
+        session['mock_allowed_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
         session.modified = True
 
     status_label = "🟢 ACTIVATED (Live for booking)" if new_status == 1 else "⏸️ PAUSED (Hidden from booking)"
@@ -6056,16 +6040,16 @@ def owner_edit_location(loc_id):
         finally:
             conn.close()
     else:
-        mock_locs = session.get('permitted_locations', GLOBAL_PERMITTED_LOCATIONS)
-        for loc in mock_locs:
-            if loc.get('id') == loc_id:
+        load_fallback_data()
+        for loc in GLOBAL_PERMITTED_LOCATIONS:
+            if str(loc.get('id')) == str(loc_id):
                 loc['state'] = state
                 loc['district'] = district
                 loc['tehsil'] = tehsil
                 break
-        GLOBAL_PERMITTED_LOCATIONS = list(mock_locs)
-        session['permitted_locations'] = mock_locs
-        session['mock_allowed_locations'] = mock_locs
+        save_fallback_data()
+        session['permitted_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
+        session['mock_allowed_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
         session.modified = True
         flash(f"Location updated to '{tehsil}, {district}, {state}'! ✏️", "success")
 
@@ -6091,11 +6075,11 @@ def owner_delete_location(loc_id):
         finally:
             conn.close()
     else:
-        mock_locs = session.get('permitted_locations', GLOBAL_PERMITTED_LOCATIONS)
-        mock_locs = [m for m in mock_locs if str(m.get('id')) != str(loc_id)]
-        GLOBAL_PERMITTED_LOCATIONS = list(mock_locs)
-        session['permitted_locations'] = mock_locs
-        session['mock_allowed_locations'] = mock_locs
+        load_fallback_data()
+        GLOBAL_PERMITTED_LOCATIONS[:] = [m for m in GLOBAL_PERMITTED_LOCATIONS if str(m.get('id')) != str(loc_id)]
+        save_fallback_data()
+        session['permitted_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
+        session['mock_allowed_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
         session.modified = True
         flash("Location permission permanently deleted! 🗑️", "info")
 
@@ -6125,7 +6109,9 @@ def owner_prefill_locations():
         finally:
             conn.close()
     else:
-        GLOBAL_PERMITTED_LOCATIONS = [dict(d) for d in DEFAULT_PERMITTED_LOCATIONS]
+        load_fallback_data()
+        GLOBAL_PERMITTED_LOCATIONS[:] = [dict(d) for d in DEFAULT_PERMITTED_LOCATIONS]
+        save_fallback_data()
         session['permitted_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
         session['mock_allowed_locations'] = list(GLOBAL_PERMITTED_LOCATIONS)
         session.modified = True

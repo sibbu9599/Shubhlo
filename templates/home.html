@@ -1297,14 +1297,13 @@
         <div class="search-input-group">
           <label>📍 Select Tehsil / Location</label>
           <select name="tehsil" required>
-            <option value="Itarsi">Itarsi (इटारसी)</option>
-            <option value="Sohagpur">Sohagpur (सोहागपुर)</option>
-            <option value="Pipariya">Pipariya (पिपरिया)</option>
-            <option value="Hoshangabad">Hoshangabad (होशंगाबाद)</option>
-            <option value="Bhopal">Bhopal (भोपाल)</option>
-            <option value="Berasia">Berasia (बेरसिया)</option>
-            <option value="Kolar">Kolar (कोलार)</option>
-            <option value="Indore">Indore (इंदौर)</option>
+            {% if active_locations and active_locations|length > 0 %}
+              {% for loc in active_locations %}
+                <option value="{{ loc.tehsil }}">{{ loc.tehsil }} ({{ loc.district }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="" disabled selected>No active locations available</option>
+            {% endif %}
           </select>
         </div>
 
@@ -1340,7 +1339,7 @@
         <p>Events Managed</p>
       </div>
       <div class="stat-item">
-        <h3>50+</h3>
+        <h3 id="homeAllowedLocationsCount">{{ allowed_locations_count if allowed_locations_count is defined else 0 }}</h3>
         <p>Allowed Locations</p>
       </div>
       <div class="stat-item">
@@ -2015,12 +2014,13 @@
       }
     });
 
-    // --- 5. Keep Verified Vendors, Events Managed & Customer Rating Synced with Owner Panel ---
+    // --- 5. Keep Verified Vendors, Events Managed, Allowed Locations & Customer Rating Synced with Owner Panel ---
     function syncHomeVendorCount() {
       var vEl = document.getElementById('homeVerifiedVendorsCount');
       var eEl = document.getElementById('homeEventsManagedCount');
+      var lEl = document.getElementById('homeAllowedLocationsCount');
       var rEl = document.getElementById('homeCustomerRating');
-      if (!vEl && !eEl && !rEl) return;
+      if (!vEl && !eEl && !lEl && !rEl) return;
       fetch('/api/vendor-count', { cache: 'no-store' })
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(data) {
@@ -2030,6 +2030,9 @@
           }
           if (eEl && typeof data.events_managed === 'number') {
             eEl.textContent = String(data.events_managed);
+          }
+          if (lEl && typeof data.allowed_locations === 'number') {
+            lEl.textContent = String(data.allowed_locations);
           }
           if (rEl && data.customer_rating !== undefined) {
             rEl.textContent = String(data.customer_rating) + ' / 5 ⭐';
