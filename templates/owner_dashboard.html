@@ -732,8 +732,17 @@
 
     <!-- 48-Hour Owner Hold & Contact Unlocking Control Card -->
     <div class="switchboard-card" id="owner-bookings-section">
-      <h3>🛡️ 48-Hour Owner Booking Approvals & Contact Unlocking Desk</h3>
-      <p style="color: #94a3b8; font-size: 13.5px; margin: -5px 0 15px 0;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid #334155; padding-bottom: 12px;">
+        <h3 style="margin: 0; border-bottom: none; padding-bottom: 0;">🛡️ 48-Hour Owner Booking Approvals & Contact Unlocking Desk ({{ bookings | length if bookings else 0 }})</h3>
+        {% if bookings and (bookings | length) > 0 %}
+          <form action="{{ url_for('admin_delete_all_bookings') }}" method="POST" style="margin: 0;" onsubmit="return confirm('⚠️ क्या आप वाकई सभी {{ bookings | length }} बुकिंग को स्थायी रूप से हटाना चाहते हैं? / Are you sure you want to PERMANENTLY DELETE ALL bookings?');">
+            <button type="submit" class="btn-action-sm btn-reject" style="padding: 8px 14px; font-size: 12.5px;">
+              🗑️ Delete All Bookings (सभी बुकिंग हटाएं)
+            </button>
+          </form>
+        {% endif %}
+      </div>
+      <p style="color: #94a3b8; font-size: 13.5px; margin: 0 0 15px 0;">
         Vendor cannot see customer phone/email until you speak with vendor and click <strong>"Approve & Unlock Contact to Vendor"</strong>.
       </p>
       
@@ -756,28 +765,30 @@
               <tr>
                 <td>#{{ b.id }}</td>
                 <td>
-                  <strong style="color: white;">{{ b.name or 'Rahul Sharma' }}</strong><br>
-                  <span style="color: #38bdf8; font-weight: bold;">📞 {{ b.phone or '9876543210' }}</span><br>
-                  <span style="color: #94a3b8; font-size: 12px;">{{ b.email or 'customer@example.com' }}</span>
-                  {% set b_clean_phone = (b.phone or '9876543210') | replace(' ', '') | replace('-', '') | replace('+', '') %}
-                  <div style="margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap;">
-                    <a href="https://wa.me/91{{ b_clean_phone }}?text=Hello%20{{ (b.name or 'Customer') | urlencode }}%2C%20this%20is%20Shubhlo%20Owner%20regarding%20booking%20%23{{ b.id }}" target="_blank" class="btn-whatsapp-owner" style="background: #25D366; color: white; border: none; padding: 4px 8px; border-radius: 6px; font-weight: bold; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 5px rgba(37, 211, 102, 0.3);">
-                      💬 WhatsApp
-                    </a>
-                    <a href="sms:{{ b_clean_phone }}?body=Hello%20{{ (b.name or 'Customer') | urlencode }}%2C%20this%20is%20Shubhlo%20Owner%20regarding%20booking%20%23{{ b.id }}" class="btn-sms-owner" style="background: #0284c7; color: white; border: none; padding: 4px 8px; border-radius: 6px; font-weight: bold; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 5px rgba(2, 132, 199, 0.3);">
-                      ✉️ SMS
-                    </a>
-                  </div>
+                  <strong style="color: white;">{{ b.name or 'Customer' }}</strong><br>
+                  <span style="color: #38bdf8; font-weight: bold;">📞 {{ b.phone or 'N/A' }}</span><br>
+                  <span style="color: #94a3b8; font-size: 12px;">{{ b.email or 'N/A' }}</span>
+                  {% if b.phone %}
+                    {% set b_clean_phone = b.phone | replace(' ', '') | replace('-', '') | replace('+', '') %}
+                    <div style="margin-top: 6px; display: flex; gap: 5px; flex-wrap: wrap;">
+                      <a href="https://wa.me/91{{ b_clean_phone }}?text=Hello%20{{ (b.name or 'Customer') | urlencode }}%2C%20this%20is%20Shubhlo%20Owner%20regarding%20booking%20%23{{ b.id }}" target="_blank" class="btn-whatsapp-owner" style="background: #25D366; color: white; border: none; padding: 4px 8px; border-radius: 6px; font-weight: bold; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 5px rgba(37, 211, 102, 0.3);">
+                        💬 WhatsApp
+                      </a>
+                      <a href="sms:{{ b_clean_phone }}?body=Hello%20{{ (b.name or 'Customer') | urlencode }}%2C%20this%20is%20Shubhlo%20Owner%20regarding%20booking%20%23{{ b.id }}" class="btn-sms-owner" style="background: #0284c7; color: white; border: none; padding: 4px 8px; border-radius: 6px; font-weight: bold; font-size: 11px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 2px 5px rgba(2, 132, 199, 0.3);">
+                        ✉️ SMS
+                      </a>
+                    </div>
+                  {% endif %}
                 </td>
                 <td>
-                  <span style="color: #fbbf24; font-weight: bold; font-size: 12px; display: block;">🎉 {{ b.event_name or 'Wedding / शादी' }}</span>
-                  <span style="color: white; font-weight: bold;">📅 {{ b.event_date or '2026-11-20' }}</span><br>
-                  <span style="color: #94a3b8;">📍 {{ b.tehsil or 'Indore' }}, {{ b.district or 'Indore' }}</span>
+                  <span style="color: #fbbf24; font-weight: bold; font-size: 12px; display: block;">🎉 {{ b.event_name or 'Event Booking' }}</span>
+                  <span style="color: white; font-weight: bold;">📅 {{ b.event_date or 'N/A' }}</span><br>
+                  <span style="color: #94a3b8;">📍 {{ b.tehsil or 'N/A' }}{% if b.district %}, {{ b.district }}{% endif %}</span>
                 </td>
-                <td style="color: var(--owner-gold); font-weight: bold;">₹{{ "%.2f"|format(b.amount or 90000.00) }}</td>
+                <td style="color: var(--owner-gold); font-weight: bold;">₹{{ "%.2f"|format(b.amount if b.amount is not none else 0.0) }}</td>
                 <td>
                   <span style="background: rgba(142,68,173,0.3); color: #fbbf24; font-family: monospace; font-size: 15px; font-weight: 900; padding: 5px 10px; border-radius: 6px; border: 1.5px dashed #fbbf24; letter-spacing: 2px;">
-                    {{ b.otp or '784920' }}
+                    {{ b.otp or 'N/A' }}
                   </span>
                 </td>
                 <td>
@@ -797,15 +808,28 @@
                   </span>
                 </td>
                 <td>
-                  {% if b.booking_status == 'Confirmed' or b.status == 'Confirmed' %}
-                    <span style="color: #4ade80; font-weight: bold; font-size: 12px;">✔ Unlocked to Vendor</span>
-                  {% else %}
-                    <form action="/owner/approve_and_unlock/{{ b.id }}" method="POST" style="margin:0;">
-                      <button type="submit" class="btn-action-sm btn-approve" style="padding: 8px 14px;">
-                        ✔ Approve & Unlock Contact
+                  <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+                    {% if b.booking_status == 'Confirmed' or b.status == 'Confirmed' %}
+                      <span style="color: #4ade80; font-weight: bold; font-size: 12px;">✔ Unlocked to Vendor</span>
+                    {% else %}
+                      <form action="/owner/approve_and_unlock/{{ b.id }}" method="POST" style="margin:0;">
+                        <button type="submit" class="btn-action-sm btn-approve" style="padding: 8px 14px;">
+                          ✔ Approve & Unlock Contact
+                        </button>
+                      </form>
+                    {% endif %}
+                    <form action="/owner/booking/delete/{{ b.id }}" method="POST" style="margin:0;" onsubmit="return confirm('⚠️ क्या आप बुकिंग #{{ b.id }} को स्थायी रूप से हटाना चाहते हैं? / Permanently delete booking #{{ b.id }}?');">
+                      <button type="submit" class="btn-action-sm btn-reject" style="padding: 6px 12px; font-size: 11.5px;">
+                        🗑️ Delete Booking
                       </button>
                     </form>
-                  {% endif %}
+                  </div>
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="8" style="text-align: center; color: #94a3b8; padding: 25px; font-size: 14px;">
+                  🛡️ No bookings found.
                 </td>
               </tr>
             {% endfor %}

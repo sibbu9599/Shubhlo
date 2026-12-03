@@ -1853,8 +1853,9 @@ def admin_reject_booking(booking_id=1):
 # Ratings Page
 
 @app.route('/admin/booking/delete/<int:booking_id>', methods=['POST'])
+@app.route('/owner/booking/delete/<int:booking_id>', methods=['POST'])
 def admin_delete_booking(booking_id):
-    if 'admin' not in session:
+    if not (session.get('admin') or session.get('is_owner')):
         return redirect(url_for('login'))
     conn = get_db_connection()
     if conn is not None:
@@ -1864,21 +1865,56 @@ def admin_delete_booking(booking_id):
                 cursor.execute("DELETE FROM booking_verification WHERE booking_id=%s", (booking_id,))
                 cursor.execute("DELETE FROM booking WHERE id=%s", (booking_id,))
                 conn.commit()
-                flash(f"Booking #{booking_id} permanently deleted.", "success")
         except Exception as e:
             flash(f"Error deleting booking: {e}", "danger")
         finally:
             conn.close()
-    else:
-        # Mock/Session Fallback
-        mock_bookings = session.get('mock_bookings', [])
-        mock_bookings = [mb for mb in mock_bookings if mb['id'] != booking_id and str(mb['id']) != str(booking_id)]
-        session['mock_bookings'] = mock_bookings
-        GLOBAL_REGISTERED_BOOKINGS[:] = [gb for gb in GLOBAL_REGISTERED_BOOKINGS if gb.get('id') != booking_id and str(gb.get('id')) != str(booking_id)]
-        save_fallback_data()
-        session.modified = True
-        flash(f"Booking #{booking_id} deleted (Simulated).", "success")
-    return redirect(url_for('admin_dashboard'))
+
+    load_fallback_data()
+    mock_bookings = session.get('mock_bookings', [])
+    if mock_bookings:
+        session['mock_bookings'] = [mb for mb in mock_bookings if mb.get('id') != booking_id and str(mb.get('id')) != str(booking_id)]
+    mock_verifications = session.get('mock_verifications', [])
+    if mock_verifications:
+        session['mock_verifications'] = [mv for mv in mock_verifications if str(mv.get('booking_id')) != str(booking_id)]
+    GLOBAL_REGISTERED_BOOKINGS[:] = [gb for gb in GLOBAL_REGISTERED_BOOKINGS if gb.get('id') != booking_id and str(gb.get('id')) != str(booking_id)]
+    GLOBAL_MOCK_VERIFICATIONS[:] = [gv for gv in GLOBAL_MOCK_VERIFICATIONS if str(gv.get('booking_id')) != str(booking_id)]
+    save_fallback_data()
+    session.modified = True
+    flash(f"Booking #{booking_id} permanently deleted. / बुकिंग #{booking_id} स्थायी रूप से हटा दी गई है।", "success")
+    return redirect(request.referrer or url_for('owner_dashboard'))
+
+
+@app.route('/owner/bookings/delete_all', methods=['POST'])
+@app.route('/admin/bookings/delete_all', methods=['POST'])
+def admin_delete_all_bookings():
+    """Remove all bookings and associated verifications from DB and fallback store."""
+    if not (session.get('admin') or session.get('is_owner')):
+        flash("Unauthorized access. Owner permission required. / केवल ऑनर्स को अधिकार प्राप्त है।", "danger")
+        return redirect(url_for('login'))
+
+    conn = get_db_connection()
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("DELETE FROM booking_verification")
+                cursor.execute("DELETE FROM booking")
+                conn.commit()
+        except Exception as e:
+            flash(f"Error clearing bookings: {e}", "danger")
+        finally:
+            conn.close()
+
+    load_fallback_data()
+    GLOBAL_REGISTERED_BOOKINGS[:] = []
+    GLOBAL_MOCK_VERIFICATIONS[:] = []
+    save_fallback_data()
+    session.pop('mock_bookings', None)
+    session.pop('mock_verifications', None)
+    session.modified = True
+
+    flash("All bookings have been permanently deleted! / सभी बुकिंग स्थायी रूप से हटा दी गई हैं!", "success")
+    return redirect(request.referrer or url_for('owner_dashboard'))
 
 # Admin Delete Vendor
 
@@ -5235,8 +5271,9 @@ def owner_dashboard():
         finally:
             conn.close()
             
-    if not db_vendors:
+    if not db_vendors or not db_bookings:
         load_fallback_data()
+    if not db_vendors:
         session_vendors = session.get('mock_vendors')
         db_vendors = list(session_vendors) if session_vendors is not None else list(GLOBAL_REGISTERED_VENDORS)
     if not db_bookings:
