@@ -945,10 +945,19 @@
     </div>
 
     <!-- Customer Account Management & Permanent Deletion Desk -->
-    <div class="switchboard-card">
-      <h3 style="color: var(--owner-gold); font-size: 20px; font-family: 'Outfit', sans-serif;">
-        👥 Registered Customer Accounts (पंजीकृत ग्राहक खाते - {{ total_customers or (customers | length) }})
-      </h3>
+    <div class="switchboard-card" id="customer-management-section">
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid #334155; padding-bottom: 12px;">
+        <h3 style="color: var(--owner-gold); font-size: 20px; font-family: 'Outfit', sans-serif; margin: 0; border-bottom: none; padding-bottom: 0;">
+          👥 Registered Customer Accounts (पंजीकृत ग्राहक खाते - {{ total_customers if total_customers is not none else (customers | length) }})
+        </h3>
+        {% if customers and (customers | length) > 0 %}
+          <form action="{{ url_for('admin_delete_all_customers') }}" method="POST" style="margin: 0;" onsubmit="return confirm('⚠️ क्या आप वाकई सभी पंजीकृत ग्राहक खातों ({{ customers | length }}) को स्थायी रूप से हटाना चाहते हैं? / Are you sure you want to PERMANENTLY DELETE ALL registered customer accounts?');">
+            <button type="submit" class="btn-action-sm btn-reject" style="padding: 8px 14px; font-size: 12.5px;">
+              🗑️ Delete All Customers (सभी ग्राहक हटाएं)
+            </button>
+          </form>
+        {% endif %}
+      </div>
       <p style="color: #94a3b8; font-size: 13.5px; margin-bottom: 20px;">
         <strong>Owner Master Control:</strong> Aap kisi bhi grahak khate ko <strong>Permanently Delete (स्थायी रूप से हटाएं)</strong> kar sakte hain. Delete karte hi us grahak ka saara data DB se saaf ho jayega.
       </p>

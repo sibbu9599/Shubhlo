@@ -6173,6 +6173,7 @@ def admin_delete_customer(user_id=1):
             conn.close()
 
     # Fallback target lookup from memory pools if DB is offline
+    load_fallback_data()
     if not target_email:
         all_u_pool = GLOBAL_REGISTERED_USERS + session.get('mock_users', [])
         target_u = next((u for u in all_u_pool if str(u.get('id')) == str(user_id)), None)
@@ -6195,6 +6196,37 @@ def admin_delete_customer(user_id=1):
         session.modified = True
 
     flash(f"Customer Account #{user_id} PERMANENTLY DELETED by Owner! / ग्राहक खाता पूरी तरह डिलीट किया गया!", "success")
+    return redirect(request.referrer or url_for('owner_dashboard'))
+
+
+@app.route('/owner/customers/delete_all', methods=['POST'])
+@app.route('/admin/customers/delete_all', methods=['POST'])
+def admin_delete_all_customers():
+    """Remove all registered customer accounts from DB and persisted fallback store."""
+    if not (session.get('admin') or session.get('is_owner')):
+        flash("Unauthorized access. Owner permission required. / केवल ऑनर्स को अधिकार प्राप्त है।", "danger")
+        return redirect(url_for('login'))
+
+    conn = get_db_connection()
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("DELETE FROM users")
+                conn.commit()
+        except Exception as e:
+            flash(f"Error clearing customer database: {e}", "danger")
+        finally:
+            conn.close()
+
+    load_fallback_data()
+    GLOBAL_REGISTERED_USERS[:] = []
+    save_fallback_data()
+    session.pop('mock_users', None)
+    session.pop('customers', None)
+    session.pop('mock_customers', None)
+    session.modified = True
+
+    flash("All registered customer accounts have been removed! / सभी पंजीकृत ग्राहक खाते सफलतापूर्वक हटा दिए गए हैं!", "success")
     return redirect(request.referrer or url_for('owner_dashboard'))
 
 # -------------------------------------------------------------
