@@ -793,10 +793,37 @@ def fetch_vendors_by_service(service_name, tehsil=None):
     return final_list
 
 
+def get_owner_vendor_records():
+    """Return the canonical vendor list synced between Home page and Master Owner Panel."""
+    conn = get_db_connection()
+    db_vendors = []
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM vendor ORDER BY id DESC")
+                db_vendors = cursor.fetchall()
+        except Exception as e:
+            print(f"Error loading owner vendors: {e}")
+        finally:
+            conn.close()
+
+    if db_vendors:
+        return db_vendors
+
+    load_fallback_data()
+    return list(GLOBAL_REGISTERED_VENDORS)
+
+
 @app.route('/')
 @app.route('/home')
 def home():
-    return render_template('home.html')
+    vendors_count = len(get_owner_vendor_records())
+    return render_template('home.html', verified_vendors_count=vendors_count)
+
+
+@app.route('/api/vendor-count')
+def api_vendor_count():
+    return jsonify({'count': len(get_owner_vendor_records())})
 
 @app.route('/api')
 @app.route('/api/index')
@@ -1969,7 +1996,8 @@ def admin_delete_vendor(vendor_id=None):
             conn.close()
     else:
         # Fallback / Mock mode cleanup
-        mock_v_list = session.get('mock_vendors', GLOBAL_REGISTERED_VENDORS)
+        load_fallback_data()
+        mock_v_list = list(GLOBAL_REGISTERED_VENDORS) + (list(session.get('mock_vendors', [])) if session.get('mock_vendors') else [])
         matched_v = next((v for v in mock_v_list if str(v.get('id')) == str(vendor_id)), None)
         if matched_v:
             target_name = matched_v.get('name')
@@ -5246,18 +5274,13 @@ def owner_dashboard():
     session['is_owner'] = True
     
     conn = get_db_connection()
-    db_vendors = []
+    db_vendors = get_owner_vendor_records()
     db_bookings = []
     db_customers = []
-    
+
     if conn is not None:
         try:
             with conn.cursor() as cursor:
-                try:
-                    cursor.execute("SELECT * FROM vendor ORDER BY id DESC")
-                    db_vendors = cursor.fetchall()
-                except Exception as e:
-                    print(f"Error loading owner vendors: {e}")
                 try:
                     cursor.execute("SELECT * FROM booking ORDER BY id DESC")
                     db_bookings = cursor.fetchall()
@@ -5270,13 +5293,9 @@ def owner_dashboard():
                     print(f"Error loading owner customers: {e}")
         finally:
             conn.close()
-            
-    if not db_vendors or not db_bookings:
-        load_fallback_data()
-    if not db_vendors:
-        session_vendors = session.get('mock_vendors')
-        db_vendors = list(session_vendors) if session_vendors is not None else list(GLOBAL_REGISTERED_VENDORS)
+
     if not db_bookings:
+        load_fallback_data()
         db_bookings = session.get('mock_bookings', []) or list(GLOBAL_REGISTERED_BOOKINGS)
     if not db_customers:
         db_customers = get_fallback_customers()

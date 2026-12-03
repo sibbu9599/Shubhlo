@@ -1332,7 +1332,7 @@
   <div class="stats-bar">
     <div class="stats-container">
       <div class="stat-item">
-        <h3>500+</h3>
+        <h3 id="homeVerifiedVendorsCount">{{ verified_vendors_count if verified_vendors_count is defined else 0 }}</h3>
         <p>Verified Vendors</p>
       </div>
       <div class="stat-item">
@@ -2013,6 +2013,24 @@
       if (e.key === 'Escape') {
         closeLightbox();
       }
+    });
+
+    // --- 5. Keep Verified Vendors Count Synced with Owner Panel ---
+    function syncHomeVendorCount() {
+      var el = document.getElementById('homeVerifiedVendorsCount');
+      if (!el) return;
+      fetch('/api/vendor-count', { cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+          if (data && typeof data.count === 'number') {
+            el.textContent = String(data.count);
+          }
+        })
+        .catch(function() {});
+    }
+    document.addEventListener('DOMContentLoaded', syncHomeVendorCount);
+    window.addEventListener('pageshow', function(e) {
+      if (e.persisted) syncHomeVendorCount();
     });
   </script>
   {% include 'chatbot_include.html' %}
