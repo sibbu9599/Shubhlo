@@ -515,11 +515,15 @@ GLOBAL_SYSTEM_SETTINGS = {}
 GLOBAL_VENDOR_RATINGS = {}
 
 FALLBACK_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'static', 'fallback_data.json')
+_FALLBACK_FILE_MTIME_NS = None
 
-def load_fallback_data():
-    global GLOBAL_REGISTERED_USERS, GLOBAL_REGISTERED_VENDORS, GLOBAL_REGISTERED_BOOKINGS, GLOBAL_MOCK_VERIFICATIONS, GLOBAL_VENDOR_AVAILABILITY, GLOBAL_VENDOR_RATINGS, GLOBAL_SYSTEM_SETTINGS, GLOBAL_PERMITTED_LOCATIONS
+def load_fallback_data(force=False):
+    global GLOBAL_REGISTERED_USERS, GLOBAL_REGISTERED_VENDORS, GLOBAL_REGISTERED_BOOKINGS, GLOBAL_MOCK_VERIFICATIONS, GLOBAL_VENDOR_AVAILABILITY, GLOBAL_VENDOR_RATINGS, GLOBAL_SYSTEM_SETTINGS, GLOBAL_PERMITTED_LOCATIONS, _FALLBACK_FILE_MTIME_NS
     if os.path.exists(FALLBACK_FILE):
         try:
+            current_mtime_ns = os.stat(FALLBACK_FILE).st_mtime_ns
+            if not force and _FALLBACK_FILE_MTIME_NS is not None and current_mtime_ns == _FALLBACK_FILE_MTIME_NS:
+                return
             with open(FALLBACK_FILE, 'r', encoding='utf-8') as f:
                 data = json.load(f)
                 GLOBAL_REGISTERED_USERS[:] = data.get('users', [])
@@ -533,10 +537,12 @@ def load_fallback_data():
                 GLOBAL_SYSTEM_SETTINGS.update(data.get('system_settings', {}))
                 if isinstance(data.get('permitted_locations'), list):
                     GLOBAL_PERMITTED_LOCATIONS[:] = data['permitted_locations']
+            _FALLBACK_FILE_MTIME_NS = current_mtime_ns
         except Exception as e:
             print(f"Error loading fallback data file: {e}")
 
 def save_fallback_data():
+    global _FALLBACK_FILE_MTIME_NS
     try:
         data = {
             'users': GLOBAL_REGISTERED_USERS,
@@ -551,6 +557,7 @@ def save_fallback_data():
         os.makedirs(os.path.dirname(FALLBACK_FILE), exist_ok=True)
         with open(FALLBACK_FILE, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+        _FALLBACK_FILE_MTIME_NS = os.stat(FALLBACK_FILE).st_mtime_ns
     except Exception as e:
         print(f"Error saving fallback data file: {e}")
 
@@ -1718,7 +1725,7 @@ def admin_update_system_settings():
 
 @app.route('/admin/vendor/approve/<int:vendor_id>', methods=['POST'])
 def admin_approve_vendor(vendor_id):
-    if 'admin' not in session:
+    if not (session.get('admin') or session.get('is_owner')):
         return redirect(url_for('login'))
     conn = get_db_connection()
     approved_tehsil = None
@@ -1758,23 +1765,31 @@ def admin_approve_vendor(vendor_id):
             conn.close()
     else:
         global GLOBAL_REGISTERED_VENDORS
+        load_fallback_data()
         session_vendors = session.get('mock_vendors', [])
-        target_v = next((v for v in session_vendors if v.get('id') == vendor_id), None) or next((v for v in GLOBAL_REGISTERED_VENDORS if v.get('id') == vendor_id), None)
-        target_email = target_v.get('email') if target_v else None
-        target_phone = target_v.get('phone') if target_v else None
-
-        for v in session_vendors:
-            if v.get('id') == vendor_id or (target_email and v.get('email') == target_email) or (target_phone and v.get('phone') == target_phone):
-                v['approval_status'] = 'Approved'
-                if not approved_tehsil:
-                    approved_tehsil = v.get('tehsil', 'Itarsi')
-                    approved_district = v.get('district', 'Hoshangabad')
-                    approved_state = v.get('state', 'Madhya Pradesh')
-        session['mock_vendors'] = session_vendors
+        target_v = (
+            next((v for v in GLOBAL_REGISTERED_VENDORS if str(v.get('id')) == str(vendor_id)), None)
+            or next((v for v in session_vendors if str(v.get('id')) == str(vendor_id)), None)
+        )
+        target_email = (target_v.get('email') or '').strip().lower() if target_v else None
+        target_phone = (target_v.get('phone') or '').strip() if target_v else None
+        if target_v and not approved_tehsil:
+            approved_tehsil = target_v.get('tehsil', 'Itarsi')
+            approved_district = target_v.get('district', 'Hoshangabad')
+            approved_state = target_v.get('state', 'Madhya Pradesh')
 
         for v in GLOBAL_REGISTERED_VENDORS:
-            if v.get('id') == vendor_id or (target_email and v.get('email') == target_email) or (target_phone and v.get('phone') == target_phone):
+            v_email = (v.get('email') or '').strip().lower()
+            v_phone = (v.get('phone') or '').strip()
+            if str(v.get('id')) == str(vendor_id) or (target_email and v_email == target_email) or (target_phone and v_phone == target_phone):
                 v['approval_status'] = 'Approved'
+
+        for v in session_vendors:
+            v_email = (v.get('email') or '').strip().lower()
+            v_phone = (v.get('phone') or '').strip()
+            if str(v.get('id')) == str(vendor_id) or (target_email and v_email == target_email) or (target_phone and v_phone == target_phone):
+                v['approval_status'] = 'Approved'
+        session['mock_vendors'] = session_vendors
         save_fallback_data()
 
         # Add to mock allowed_locations if not present
@@ -1799,7 +1814,7 @@ def admin_approve_vendor(vendor_id):
 
 @app.route('/admin/vendor/reject/<int:vendor_id>', methods=['POST'])
 def admin_reject_vendor(vendor_id):
-    if 'admin' not in session:
+    if not (session.get('admin') or session.get('is_owner')):
         return redirect(url_for('login'))
     conn = get_db_connection()
     if conn is not None:
@@ -1820,17 +1835,28 @@ def admin_reject_vendor(vendor_id):
         finally:
             conn.close()
     else:
+        load_fallback_data()
         session_vendors = session.get('mock_vendors', [])
-        target_v = next((v for v in session_vendors if v['id'] == vendor_id), None)
-        target_email = target_v.get('email') if target_v else None
-        target_phone = target_v.get('phone') if target_v else None
+        target_v = (
+            next((v for v in GLOBAL_REGISTERED_VENDORS if str(v.get('id')) == str(vendor_id)), None)
+            or next((v for v in session_vendors if str(v.get('id')) == str(vendor_id)), None)
+        )
+        target_email = (target_v.get('email') or '').strip().lower() if target_v else None
+        target_phone = (target_v.get('phone') or '').strip() if target_v else None
 
+        for v in GLOBAL_REGISTERED_VENDORS:
+            if str(v.get('id')) == str(vendor_id) or (target_email and (v.get('email') or '').strip().lower() == target_email) or (target_phone and (v.get('phone') or '').strip() == target_phone):
+                v['approval_status'] = 'Rejected'
         for v in session_vendors:
-            if v['id'] == vendor_id or (target_email and v.get('email') == target_email) or (target_phone and v.get('phone') == target_phone):
+            if str(v.get('id')) == str(vendor_id) or (target_email and (v.get('email') or '').strip().lower() == target_email) or (target_phone and (v.get('phone') or '').strip() == target_phone):
                 v['approval_status'] = 'Rejected'
         session['mock_vendors'] = session_vendors
+        save_fallback_data()
         session.modified = True
         flash(f"Vendor #{vendor_id} Rejected (Simulated).", "info")
+    referrer = request.referrer
+    if referrer and 'owner' in referrer:
+        return redirect(url_for('owner_dashboard'))
     return redirect(url_for('admin_dashboard'))
 
 @app.route('/admin/allowed-locations/add', methods=['POST'])
@@ -2390,10 +2416,11 @@ def vendor_login():
             finally:
                 conn.close()
         else:
-            # Fallback mock mode: check registered mock vendors & global persistent vendors
+            # Fallback mock mode: check registered global persistent vendors first + session mock vendors
+            load_fallback_data()
             default_mock_vendors = []
             session_vendors = session.get('mock_vendors', [])
-            all_vendors = list(session_vendors) + list(GLOBAL_REGISTERED_VENDORS) + default_mock_vendors
+            all_vendors = list(GLOBAL_REGISTERED_VENDORS) + list(session_vendors) + default_mock_vendors
 
             v = next((x for x in all_vendors if (str(x.get('email', '')).lower() == email.lower() or str(x.get('phone', '')) == email) and str(x.get('password', '')) == password), None)
             if v:
@@ -2638,7 +2665,9 @@ def vendor_dashboard():
                         (v for v in v_rows if str(v.get('service', '')).strip().lower() == str(service_type or '').strip().lower()), 
                         v_rows[0]
                     )
-                    vendor_details = matched_v_db
+                    vendor_details = dict(matched_v_db)
+                    if any(str(vr.get('approval_status', '')).strip().lower() == 'approved' for vr in v_rows):
+                        vendor_details['approval_status'] = 'Approved'
                     vendor_name = matched_v_db['name']
                     session['vendor_name'] = vendor_name
                     for vr in v_rows:
@@ -2709,11 +2738,13 @@ def vendor_dashboard():
         finally:
             conn.close()
     else:
-        # Mock details and bookings with session and global persistent checks
-        all_available_vendors = list(session.get('mock_vendors', [])) + list(GLOBAL_REGISTERED_VENDORS)
+        # Mock details and bookings with global persistent store prioritized over stale session cache
+        load_fallback_data()
+        session_vendors = list(session.get('mock_vendors', []))
+        all_available_vendors = list(GLOBAL_REGISTERED_VENDORS) + session_vendors
         matched_vendors = [
             v for v in all_available_vendors 
-            if str(v.get('email', '')).lower() == str(email).lower() or (v.get('phone') and str(v.get('phone')) == str(email))
+            if str(v.get('email', '')).strip().lower() == str(email).strip().lower() or (v.get('phone') and str(v.get('phone')).strip() == str(email).strip())
         ]
 
         v_names_clean = set()
@@ -2735,6 +2766,16 @@ def vendor_dashboard():
                 service_type = matched_v.get('service', 'venue')
                 session['vendor_service'] = service_type
 
+            resolved_status = matched_v.get('approval_status', 'Pending')
+            if any(str(v.get('approval_status', '')).strip().lower() == 'approved' for v in matched_vendors):
+                resolved_status = 'Approved'
+                if session_vendors:
+                    for sv in session_vendors:
+                        if str(sv.get('email', '')).strip().lower() == str(email).strip().lower() or (sv.get('phone') and str(sv.get('phone')).strip() == str(email).strip()):
+                            sv['approval_status'] = 'Approved'
+                    session['mock_vendors'] = session_vendors
+                    session.modified = True
+
             vendor_details = {
                 'id': matched_v['id'],
                 'name': matched_v['name'],
@@ -2747,7 +2788,7 @@ def vendor_dashboard():
                 'state': matched_v.get('state', 'Madhya Pradesh'),
                 'district': matched_v.get('district', 'Hoshangabad'),
                 'tehsil': matched_v.get('tehsil', 'Itarsi'),
-                'approval_status': matched_v.get('approval_status', 'Pending')
+                'approval_status': resolved_status
             }
         else:
             vendor_details = {
@@ -3048,8 +3089,9 @@ def vendor_update_pricing():
         finally:
             conn.close()
     else:
-        all_pool = list(session.get('mock_vendors', [])) + GLOBAL_REGISTERED_VENDORS
-        is_approved = any(v.get('email') == email and v.get('approval_status') == 'Approved' for v in all_pool)
+        load_fallback_data()
+        all_pool = list(GLOBAL_REGISTERED_VENDORS) + list(session.get('mock_vendors', []))
+        is_approved = any(str(v.get('email', '')).strip().lower() == str(email).strip().lower() and v.get('approval_status') == 'Approved' for v in all_pool)
 
     if not is_approved:
         flash("Your account is currently PENDING Owner Approval. You cannot update pricing until approved by Owner. / आपका खाता अभी स्वीकृति हेतु लंबित (Pending) है। ऑनर्स द्वारा स्वीकृति के बाद ही आप रेट अपडेट कर सकते हैं।", "danger")
@@ -3170,8 +3212,9 @@ def vendor_add_service():
         finally:
             conn.close()
     else:
+        load_fallback_data()
         session_vendors = session.get('mock_vendors', [])
-        base_v = next((v for v in GLOBAL_REGISTERED_VENDORS if v['email'] == email), None) or next((v for v in session_vendors if v['email'] == email), None)
+        base_v = next((v for v in GLOBAL_REGISTERED_VENDORS if str(v.get('email', '')).strip().lower() == str(email).strip().lower()), None) or next((v for v in session_vendors if str(v.get('email', '')).strip().lower() == str(email).strip().lower()), None)
         if base_v:
             v_status = base_v.get('approval_status', 'Pending')
 
