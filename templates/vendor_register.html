@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   {% include 'platform_head.html' %}
   <title>Vendor Business Registration - Shubhlo (शुभलो)</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=55">
   <link rel="stylesheet" href="{{ url_for('static', filename='login.css') }}?v=52">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <style>
@@ -423,6 +423,16 @@
         <p>Register your service business on Shubhlo Event Platform</p>
       </div>
 
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div style="padding: 12px 16px; border-radius: 10px; font-weight: 700; font-size: 14px; margin-bottom: 18px; background: {% if category=='danger' %}#fee2e2{% else %}#ecfdf5{% endif %}; color: {% if category=='danger' %}#991b1b{% else %}#065f46{% endif %}; border: 1px solid {% if category=='danger' %}#fca5a5{% else %}#a7f3d0{% endif %}; text-align: center;">
+              {{ message }}
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
       {% if registration_closed %}
         <div style="background: linear-gradient(135deg, #fff1f2, #ffe4e6); border: 2px solid #fecdd3; border-radius: 20px; padding: 40px 25px; text-align: center; margin-bottom: 25px; box-shadow: 0 10px 30px rgba(225, 29, 72, 0.08);">
           <span style="font-size: 56px; display: block; margin-bottom: 15px;">🔒</span>
@@ -708,77 +718,111 @@
         });
       }
 
-      // Dynamic Locations API
+      // Dynamic Locations synced with Owner Master Command Center
       const stateSel = document.getElementById('state');
       const distSel = document.getElementById('district');
       const tehsilSel = document.getElementById('tehsil');
+      const initialLocationsTree = {{ (locations_tree if locations_tree is defined else {}) | tojson }};
+      let allowedLocationsData = {};
+
+      function populateTehsils(stVal, distVal, preselectTeh) {
+        if (!tehsilSel) return;
+        tehsilSel.innerHTML = '<option value="">-- Select Tehsil / तहसील चुनें --</option>';
+
+        if (stVal && distVal && allowedLocationsData[stVal] && allowedLocationsData[stVal][distVal]) {
+          const tehsils = allowedLocationsData[stVal][distVal];
+          tehsils.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t;
+            opt.textContent = t;
+            if (preselectTeh && t.toLowerCase() === preselectTeh.toLowerCase()) {
+              opt.selected = true;
+            }
+            tehsilSel.appendChild(opt);
+          });
+          if (!tehsilSel.value && tehsils.length === 1) {
+            tehsilSel.value = tehsils[0];
+          }
+        }
+      }
+
+      function populateDistricts(stVal, preselectDist, preselectTeh) {
+        if (!distSel || !tehsilSel) return;
+        distSel.innerHTML = '<option value="">-- Select District / ज़िला चुनें --</option>';
+        tehsilSel.innerHTML = '<option value="">-- Select Tehsil / तहसील चुनें --</option>';
+
+        if (stVal && allowedLocationsData[stVal]) {
+          const districts = Object.keys(allowedLocationsData[stVal]);
+          districts.forEach(dist => {
+            const opt = document.createElement('option');
+            opt.value = dist;
+            opt.textContent = dist;
+            if (preselectDist && dist.toLowerCase() === preselectDist.toLowerCase()) {
+              opt.selected = true;
+            }
+            distSel.appendChild(opt);
+          });
+          if (!distSel.value && districts.length === 1) {
+            distSel.value = districts[0];
+          }
+          if (distSel.value) {
+            populateTehsils(stVal, distSel.value, preselectTeh);
+          }
+        }
+      }
+
+      function renderAllowedLocations(data) {
+        if (!stateSel || !distSel || !tehsilSel || !data || typeof data !== 'object') return;
+        const prevState = stateSel.value;
+        const prevDist = distSel.value;
+        const prevTeh = tehsilSel.value;
+        allowedLocationsData = data;
+        const states = Object.keys(data);
+
+        if (states.length > 0) {
+          stateSel.innerHTML = '<option value="">-- Select State / राज्य चुनें --</option>';
+          states.forEach(st => {
+            const opt = document.createElement('option');
+            opt.value = st;
+            opt.textContent = st;
+            stateSel.appendChild(opt);
+          });
+          const targetState = (prevState && data[prevState]) ? prevState : (states.length === 1 ? states[0] : states[0]);
+          stateSel.value = targetState;
+          const targetDist = (prevDist && data[targetState] && data[targetState][prevDist]) ? prevDist : Object.keys(data[targetState] || {})[0];
+          populateDistricts(targetState, targetDist || null, prevTeh || null);
+        } else {
+          stateSel.innerHTML = '<option value="">-- No Active Locations Enabled --</option>';
+          distSel.innerHTML = '<option value="">-- No Active Districts Enabled --</option>';
+          tehsilSel.innerHTML = '<option value="">-- No Active Tehsils Enabled --</option>';
+        }
+      }
 
       if (stateSel && distSel && tehsilSel) {
-        fetch('/api/allowed-locations')
-        .then(res => res.json())
-        .then(data => {
-          const states = Object.keys(data);
-          if (states.length > 0) {
-            stateSel.innerHTML = '<option value="">-- Select State / राज्य चुनें --</option>';
-            states.forEach(st => {
-              const opt = document.createElement('option');
-              opt.value = st;
-              opt.textContent = st;
-              stateSel.appendChild(opt);
-            });
+        stateSel.addEventListener('change', function() {
+          populateDistricts(this.value, null, null);
+        });
 
-            function populateDistricts(stVal, preselectDist, preselectTeh) {
-              distSel.innerHTML = '<option value="">-- Select District / ज़िला चुनें --</option>';
-              tehsilSel.innerHTML = '<option value="">-- Select Tehsil / तहसील चुनें --</option>';
+        distSel.addEventListener('change', function() {
+          populateTehsils(stateSel.value, this.value, null);
+        });
 
-              if (stVal && data[stVal]) {
-                const districts = Object.keys(data[stVal]);
-                districts.forEach(dist => {
-                  const opt = document.createElement('option');
-                  opt.value = dist;
-                  opt.textContent = dist;
-                  if (preselectDist && dist.toLowerCase() === preselectDist.toLowerCase()) {
-                    opt.selected = true;
-                  }
-                  distSel.appendChild(opt);
-                });
+        if (initialLocationsTree && Object.keys(initialLocationsTree).length > 0) {
+          renderAllowedLocations(initialLocationsTree);
+        }
 
-                if (distSel.value) {
-                  populateTehsils(stVal, distSel.value, preselectTeh);
-                }
-              }
-            }
+        function refreshAllowedLocations() {
+          fetch('/api/allowed-locations', { cache: 'no-store' })
+            .then(res => res.json())
+            .then(data => renderAllowedLocations(data))
+            .catch(err => console.error('Location API Error:', err));
+        }
 
-            function populateTehsils(stVal, distVal, preselectTeh) {
-              tehsilSel.innerHTML = '<option value="">-- Select Tehsil / तहसील चुनें --</option>';
-
-              if (stVal && distVal && data[stVal] && data[stVal][distVal]) {
-                data[stVal][distVal].forEach(t => {
-                  const opt = document.createElement('option');
-                  opt.value = t;
-                  opt.textContent = t;
-                  if (preselectTeh && t.toLowerCase() === preselectTeh.toLowerCase()) {
-                    opt.selected = true;
-                  }
-                  tehsilSel.appendChild(opt);
-                });
-              }
-            }
-
-            stateSel.addEventListener('change', function() {
-              populateDistricts(this.value, null, null);
-            });
-
-            distSel.addEventListener('change', function() {
-              populateTehsils(stateSel.value, this.value, null);
-            });
-
-            // Default to first state (e.g. Madhya Pradesh)
-            stateSel.value = states[0];
-            populateDistricts(states[0], 'Hoshangabad', 'Itarsi');
-          }
-        })
-        .catch(err => console.error('Location API Error:', err));
+        refreshAllowedLocations();
+        window.addEventListener('pageshow', function(e) {
+          if (e.persisted) refreshAllowedLocations();
+        });
+      }
       // Venue Specific dynamic handler
       const venueCheckbox = document.querySelector('input[type="checkbox"][value="venue"]');
       const venueFields = document.getElementById('venue-specific-fields');

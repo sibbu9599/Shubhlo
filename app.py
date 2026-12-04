@@ -2418,6 +2418,7 @@ def vendor_login_alias():
 def vendor_register():
     v_status, v_msg = get_system_setting('allow_vendor_registration')
     is_closed = (str(v_status).strip().upper() == 'OFF')
+    locations_tree = get_allowed_locations_tree(only_active=True)
 
     if request.method == 'POST':
         if is_closed:
@@ -2438,9 +2439,14 @@ def vendor_register():
         description = request.form.get('description')
         price = request.form.get('price', 0.00)
         password = request.form.get('password', 'password123')
-        state = request.form.get('state', 'Madhya Pradesh')
-        district = request.form.get('district', 'Hoshangabad')
-        tehsil = request.form.get('tehsil', 'Itarsi')
+        active_locs = get_permitted_locations(only_active=True)
+        default_loc = active_locs[0] if active_locs else {'state': 'Madhya Pradesh', 'district': 'Hoshangabad', 'tehsil': 'Itarsi'}
+        state = (request.form.get('state') or default_loc['state']).strip()
+        district = (request.form.get('district') or default_loc['district']).strip()
+        tehsil = (request.form.get('tehsil') or default_loc['tehsil']).strip()
+        if request.form.get('state') and active_locs and not is_location_permitted(state, district, tehsil):
+            flash("Please select an active permitted State, District, and Tehsil location. / कृपया ऑनर पैनल द्वारा अनुमत राज्य, ज़िला और तहसील चुनें।", "danger")
+            return render_template('vendor_register.html', registration_closed=is_closed, closure_msg=v_msg, locations_tree=locations_tree)
         photo = request.files.get('photo')
         venue_type = request.form.get('venue_type', 'marriage_garden')
         guest_capacity = request.form.get('guest_capacity', '500 - 2500+ Guests')
@@ -2473,7 +2479,7 @@ def vendor_register():
                     existing_vendor = cursor.fetchone()
 
                     if existing_vendor:
-                        return render_template('vendor_register.html', registration_status='already_registered')
+                        return render_template('vendor_register.html', registration_status='already_registered', locations_tree=locations_tree)
                     else:
                         first_v_id = None
                         cursor.execute("SHOW COLUMNS FROM vendor")
@@ -2504,7 +2510,14 @@ def vendor_register():
                         session['vendor_service'] = primary_service
                         session['vendor_id'] = first_v_id
                         
-                        return render_template('vendor_register.html', registration_status='success')
+                        return render_template(
+                            'vendor_register.html',
+                            registration_status='success',
+                            registered_vendor_name=name,
+                            registered_vendor_service=primary_service,
+                            registered_vendor_tehsil=tehsil,
+                            locations_tree=locations_tree
+                        )
             except Exception as e:
                 flash(f"Error registering vendor: {e}", "danger")
             finally:
@@ -2524,7 +2537,7 @@ def vendor_register():
             )
 
             if is_duplicate:
-                return render_template('vendor_register.html', registration_status='already_registered')
+                return render_template('vendor_register.html', registration_status='already_registered', locations_tree=locations_tree)
             else:
                 first_v_id = None
                 for idx, s_cat in enumerate(selected_services):
@@ -2564,11 +2577,18 @@ def vendor_register():
                 session['vendor_service'] = primary_service
                 session['vendor_id'] = first_v_id
                 
-                return render_template('vendor_register.html', registration_status='success')
+                return render_template(
+                    'vendor_register.html',
+                    registration_status='success',
+                    registered_vendor_name=name,
+                    registered_vendor_service=primary_service,
+                    registered_vendor_tehsil=tehsil,
+                    locations_tree=locations_tree
+                )
 
         return redirect(url_for('vendor_register'))
 
-    return render_template('vendor_register.html', registration_closed=is_closed, closure_msg=v_msg)
+    return render_template('vendor_register.html', registration_closed=is_closed, closure_msg=v_msg, locations_tree=locations_tree)
 
 @app.route('/vendor/register', methods=['GET', 'POST'])
 @app.route('/vendor-registration', methods=['GET', 'POST'])
@@ -5886,7 +5906,7 @@ def is_location_permitted(state, district, tehsil):
     if not state or not district or not tehsil:
         return False
 
-    locations = get_permitted_locations()
+    locations = get_permitted_locations(only_active=True)
     st_clean = str(state).strip().lower()
     dist_clean = str(district).strip().lower()
     teh_clean = str(tehsil).strip().lower()
