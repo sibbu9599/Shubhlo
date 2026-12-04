@@ -6,8 +6,8 @@
   {% include 'platform_head.html' %}
   <title>Choose Your Services - Step 2 - Shubhlo</title>
   <meta name="description" content="Select verified venues, caterers, DJs, photographers, and decorators for your event on Shubhlo.">
-  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=52">
-  <link rel="stylesheet" href="{{ url_for('static', filename='booking2.css') }}?v=52">
+  <link rel="stylesheet" href="{{ url_for('static', filename='master.css') }}?v=55">
+  <link rel="stylesheet" href="{{ url_for('static', filename='booking2.css') }}?v=55">
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
@@ -19,6 +19,10 @@
       --light-bg: #f8fafc;
     }
 
+    html {
+      -webkit-text-size-adjust: 100%;
+      overflow-x: clip;
+    }
     body {
       font-family: 'Plus Jakarta Sans', sans-serif;
       background-color: var(--light-bg);
@@ -29,17 +33,27 @@
       color: var(--slate-body);
       margin: 0;
       padding: 0;
-      padding-top: 80px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: clip;
+      padding-top: calc(76px + env(safe-area-inset-top, 0px));
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @media (max-width: 960px) {
+      body {
+        padding-top: calc(64px + env(safe-area-inset-top, 0px));
+      }
     }
 
     .stepper-container {
       width: 100%;
       max-width: 780px;
-      margin: 25px auto 0;
+      margin: 22px auto 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 20px;
+      box-sizing: border-box;
     }
     .step-item {
       display: flex;
@@ -75,6 +89,7 @@
       font-size: 13px;
       font-weight: 700;
       color: #64748b;
+      text-align: center;
     }
     .step-item.active .step-label {
       color: #10b981;
@@ -89,6 +104,31 @@
     }
     .step-line.active {
       background: linear-gradient(90deg, #10b981, #8b5cf6);
+    }
+    @media (max-width: 600px) {
+      .stepper-container {
+        margin: 14px auto 0;
+        padding: 0 14px;
+      }
+      .step-badge {
+        width: 36px;
+        height: 36px;
+        font-size: 15px;
+      }
+      .step-label {
+        font-size: 11.5px;
+      }
+      .step-line {
+        margin: 0 8px 20px;
+      }
+    }
+    @media (max-width: 400px) {
+      .step-label {
+        font-size: 10.5px;
+      }
+      .step-line {
+        margin: 0 6px 18px;
+      }
     }
 
     .blocked-vendor-card {
@@ -1373,8 +1413,8 @@
   </div> <!-- Perfectly closed .main-booking-container -->
 
   <!-- VENUE SUITABILITY INCOMPATIBILITY MODAL -->
-  <div id="venueLockedModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(6px); z-index: 99999; align-items: center; justify-content: center; padding: 20px;">
-    <div style="background: white; border-radius: 24px; max-width: 520px; width: 100%; padding: 32px; box-shadow: 0 25px 60px rgba(0,0,0,0.35); border: 2px solid #fca5a5; position: relative; text-align: center; animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
+  <div id="venueLockedModal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; height: 100dvh; background: rgba(15, 23, 42, 0.75); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); z-index: 99999; align-items: center; justify-content: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); box-sizing: border-box;">
+    <div style="background: white; border-radius: 24px; max-width: 520px; width: 100%; max-height: calc(100dvh - 32px); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 26px 22px; box-sizing: border-box; box-shadow: 0 25px 60px rgba(0,0,0,0.35); border: 2px solid #fca5a5; position: relative; text-align: center; animation: popIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);">
       <button onclick="closeVenueLockedModal()" style="position: absolute; top: 16px; right: 18px; background: #f1f5f9; border: none; font-size: 18px; font-weight: bold; color: #64748b; cursor: pointer; border-radius: 50%; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center;" title="Close">✕</button>
       
       <div style="width: 68px; height: 68px; background: #fee2e2; color: #dc2626; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 34px; margin: 0 auto 16px;">
@@ -1408,7 +1448,7 @@
     </div>
   </div>
 
-  <footer style="background: #0f172a; color: white; padding: 42px 20px; text-align: center; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 60px; width: 100%; box-sizing: border-box; clear: both;">
+  <footer style="background: #0f172a; color: white; padding: 42px max(20px, env(safe-area-inset-right, 0px)) calc(42px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); text-align: center; border-top: 1px solid rgba(255,255,255,0.1); margin-top: 60px; width: 100%; box-sizing: border-box; clear: both;">
     <div style="display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap;">
       <img src="{{ url_for('static', filename='image/sangam_infotech_logo.png') }}" alt="Sangam InfoTech Pvt. Ltd." style="height: 36px; border-radius: 6px; background: #ffffff; padding: 3px 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.2);">
       <span style="font-weight: 700; font-size: 14px; color: #f8fafc;">Sangam InfoTech Pvt. Ltd.</span>
