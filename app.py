@@ -962,30 +962,32 @@ def get_platform_rating_stats(reviews=None):
     }
 
 
+def get_platform_public_stats():
+    """Return canonical synced metrics shared across Home, About, and public stats API."""
+    active_locations = get_permitted_locations(only_active=True)
+    return {
+        'verified_vendors_count': len(get_owner_vendor_records()),
+        'events_managed_count': get_events_managed_stats()['total_managed'],
+        'customer_rating': get_platform_rating_stats()['rating_display'],
+        'allowed_locations_count': len(active_locations),
+        'active_locations': active_locations,
+    }
+
+
 @app.route('/')
 @app.route('/home')
 def home():
-    vendors_count = len(get_owner_vendor_records())
-    events_stats = get_events_managed_stats()
-    rating_stats = get_platform_rating_stats()
-    active_locations = get_permitted_locations(only_active=True)
-    return render_template(
-        'home.html',
-        verified_vendors_count=vendors_count,
-        events_managed_count=events_stats['total_managed'],
-        customer_rating=rating_stats['rating_display'],
-        allowed_locations_count=len(active_locations),
-        active_locations=active_locations
-    )
+    return render_template('home.html', **get_platform_public_stats())
 
 
 @app.route('/api/vendor-count')
 def api_vendor_count():
+    stats = get_platform_public_stats()
     return jsonify({
-        'count': len(get_owner_vendor_records()),
-        'events_managed': get_events_managed_stats()['total_managed'],
-        'customer_rating': get_platform_rating_stats()['rating_display'],
-        'allowed_locations': len(get_permitted_locations(only_active=True))
+        'count': stats['verified_vendors_count'],
+        'events_managed': stats['events_managed_count'],
+        'customer_rating': stats['customer_rating'],
+        'allowed_locations': stats['allowed_locations_count'],
     })
 
 @app.route('/api')
@@ -1016,7 +1018,7 @@ def index():
 
 @app.route('/about')
 def about():
-    return render_template('about.html')
+    return render_template('about.html', **get_platform_public_stats())
 
 @app.route('/servies')
 def servies():

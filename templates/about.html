@@ -307,19 +307,19 @@
 
       <div class="stats-grid">
         <div class="stat-card">
-          <span class="stat-num">10,000+</span>
+          <span class="stat-num" id="aboutHappyEventsCount">{{ events_managed_count if events_managed_count is defined else 0 }}</span>
           <span class="stat-label">Happy Events 🎉</span>
         </div>
         <div class="stat-card">
-          <span class="stat-num">1,500+</span>
+          <span class="stat-num" id="aboutVerifiedVendorsCount">{{ verified_vendors_count if verified_vendors_count is defined else 0 }}</span>
           <span class="stat-label">Verified Vendors</span>
         </div>
         <div class="stat-card">
-          <span class="stat-num">50+</span>
+          <span class="stat-num" id="aboutLocationsCount">{{ allowed_locations_count if allowed_locations_count is defined else 0 }}</span>
           <span class="stat-label">Tehsils & Towns 📍</span>
         </div>
         <div class="stat-card">
-          <span class="stat-num">4.9 ★</span>
+          <span class="stat-num" id="aboutTrustScore">{{ customer_rating if customer_rating is defined else '0.0' }} ★</span>
           <span class="stat-label">Trust Score ⭐</span>
         </div>
       </div>
@@ -404,6 +404,28 @@
     <p style="margin: 0 0 10px; font-weight: 600; font-size: 14px; color: #94a3b8;">&copy; 2026 Shubhlo (शुभलो). All Rights Reserved. • A Product of Sangam InfoTech Pvt. Ltd.</p>
     
   </footer>
+  <script>
+    function syncAboutStats() {
+      fetch('/api/vendor-count', { cache: 'no-store' })
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(data) {
+          if (!data) return;
+          var eEl = document.getElementById('aboutHappyEventsCount');
+          var vEl = document.getElementById('aboutVerifiedVendorsCount');
+          var lEl = document.getElementById('aboutLocationsCount');
+          var rEl = document.getElementById('aboutTrustScore');
+          if (eEl && typeof data.events_managed === 'number') eEl.textContent = String(data.events_managed);
+          if (vEl && typeof data.count === 'number') vEl.textContent = String(data.count);
+          if (lEl && typeof data.allowed_locations === 'number') lEl.textContent = String(data.allowed_locations);
+          if (rEl && data.customer_rating !== undefined) rEl.textContent = String(data.customer_rating) + ' ★';
+        })
+        .catch(function() {});
+    }
+    document.addEventListener('DOMContentLoaded', syncAboutStats);
+    window.addEventListener('pageshow', function(e) {
+      if (e.persisted) syncAboutStats();
+    });
+  </script>
   {% include 'chatbot_include.html' %}
 </body>
 </html>
