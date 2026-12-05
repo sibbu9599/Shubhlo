@@ -74,6 +74,11 @@
       100% { box-shadow: 0 0 20px rgba(16, 185, 129, 0.3), 0 0 40px rgba(139, 92, 246, 0.2); }
     }
 
+    @keyframes swooshFlow {
+      0%, 100% { transform: translateX(-50%) rotate(-5deg) scaleX(0.92); opacity: 0.45; }
+      50% { transform: translateX(-50%) rotate(-5deg) scaleX(1); opacity: 0.9; }
+    }
+
     /* Floating Glassmorphic Header */
     header {
       position: fixed;
@@ -206,6 +211,32 @@
       height: 100%;
       background: linear-gradient(135deg, rgba(15, 23, 42, 0.85), rgba(15, 23, 42, 0.72));
       z-index: 2;
+    }
+
+    .hero-swoosh {
+      position: absolute;
+      left: 50%;
+      bottom: -128px;
+      width: min(1100px, 120vw);
+      height: 245px;
+      border: 3px solid rgba(245, 158, 11, 0.8);
+      border-left-color: transparent;
+      border-right-color: transparent;
+      border-bottom-color: transparent;
+      border-radius: 50%;
+      filter: drop-shadow(0 0 12px rgba(245, 158, 11, 0.45));
+      pointer-events: none;
+      z-index: 3;
+      animation: swooshFlow 3s ease-in-out infinite;
+    }
+
+    .hero-swoosh::after {
+      content: '';
+      position: absolute;
+      inset: 12px 8% auto;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.8), transparent);
+      border-radius: 50%;
     }
 
     /* Canvas Particle Sparkle Overlay */
@@ -1231,6 +1262,7 @@
       <div class="hero-slide" style="background-image: url('{{ url_for('static', filename='image/hero_grand_entry_bg.png') }}');"></div>
       <div class="hero-slide" style="background-image: url('{{ url_for('static', filename='image/backgphoto.png') }}');"></div>
       <div class="hero-slide-overlay"></div>
+      <div class="hero-swoosh" aria-hidden="true"></div>
     </div>
 
     <!-- Floating Gold Particles Canvas -->
