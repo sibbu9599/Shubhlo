@@ -5311,6 +5311,7 @@ def booking_invoice(booking_id=1):
     booking = None
     if conn is not None:
         try:
+            expire_stale_bookings(conn)
             with conn.cursor() as cursor:
                 cursor.execute("SELECT * FROM booking WHERE id=%s", (booking_id,))
                 booking = cursor.fetchone()
@@ -5321,12 +5322,23 @@ def booking_invoice(booking_id=1):
             
     if not booking:
         # Fallback search in mock session bookings
-        mock_bookings = session.get('mock_bookings', [])
+        load_fallback_data()
+        mock_bookings = list(session.get('mock_bookings', [])) + list(GLOBAL_REGISTERED_BOOKINGS)
         booking = next((b for b in mock_bookings if b.get('id') == booking_id or str(b.get('id')) == str(booking_id)), None)
 
     if not booking:
         flash("Booking invoice not found.", "danger")
         return redirect(url_for('dashboard'))
+
+    if session.get('user') and not session.get('admin'):
+        booking_email = str(booking.get('email') or '').strip().lower()
+        if booking_email != str(session.get('user') or '').strip().lower():
+            flash("You are not authorized to view this booking invoice.", "danger")
+            return redirect(url_for('dashboard'))
+
+    if booking.get('status') != 'Confirmed' and booking.get('booking_status') != 'Confirmed':
+        flash("GST invoice will be available after Owner approval and confirmation.", "warning")
+        return redirect(url_for('admin_dashboard') if session.get('admin') else url_for('dashboard'))
 
     # Compile itemized vendors list for invoice
     categories_cols = ['venue', 'catering', 'dj', 'decoration', 'transport', 'photography', 'shahi_sawari', 'invitation_card', 'security_guard', 'makeup', 'mehendi', 'dhol_band', 'pandit', 'choreographer', 'wedding_planner', 'anchor', 'fireworks', 'mocktail', 'safa']

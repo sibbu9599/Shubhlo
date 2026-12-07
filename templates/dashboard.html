@@ -477,10 +477,14 @@
               </span>
             {% endif %}
 
-            {% if b.invoice_number or b.booking_id or b.id %}
+            {% if b.status in ['Confirmed', 'Approved'] or b.booking_status in ['Confirmed', 'Approved'] %}
               <a href="{{ url_for('booking_invoice', booking_id=b.booking_id or b.id) }}" target="_blank" class="btn-action btn-invoice">
                 📄 Download GST Invoice
               </a>
+            {% else %}
+              <span style="background: #f1f5f9; color: #64748b; padding: 10px 16px; border-radius: 10px; font-weight: 800; font-size: 13px; border: 1px solid #cbd5e1;">
+                🔒 GST Invoice available after Owner approval
+              </span>
             {% endif %}
 
             <a href="https://wa.me/917067883131?text=Namaste%20Shubhlo%20Owner!%20I%20am%20customer%20{{ user_name|urlencode }}%20regarding%20Booking%20%23{{ b.booking_id or b.id }}%20(Event%20Date:%20{{ b.event_date }},%20Total:%20%E2%82%B9{{ b.total_price }}).%20I%20have%20a%20query..." target="_blank" class="btn-action" style="background: linear-gradient(135deg, #25d366, #128c7e); color: white; box-shadow: 0 4px 15px rgba(37,211,102,0.3); text-decoration: none;">
