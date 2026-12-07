@@ -2939,6 +2939,8 @@ def vendor_verify_otp():
                            WHERE booking_id=%s AND vendor_name=%s AND service_type=%s""",
                         (booking_id, vendor_name, service_type)
                     )
+                    # Keep the booking visible while recording vendor confirmation.
+                    # The customer dashboard reads this verification state explicitly.
                     conn.commit()
                     flash(f"OTP Verified Successfully for Booking #{booking_id}! 🎉", "success")
                 else:
@@ -2949,15 +2951,16 @@ def vendor_verify_otp():
             conn.close()
     else:
         # Fallback simulation
-        mock_bookings = session.get('mock_bookings', [])
+        mock_bookings = list(session.get('mock_bookings', [])) + list(GLOBAL_REGISTERED_BOOKINGS)
         found_b = next((mb for mb in mock_bookings if str(mb['id']) == str(booking_id)), None)
         
         if found_b and found_b.get('otp') == otp.strip():
             mock_verifications = session.get('mock_verifications', [])
+            all_verifications = mock_verifications + GLOBAL_MOCK_VERIFICATIONS
             updated = False
             import datetime
             now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            for mv in mock_verifications:
+            for mv in all_verifications:
                 if str(mv['booking_id']) == str(booking_id) and mv['vendor_name'] == vendor_name and mv['service_type'] == service_type:
                     mv['status'] = 'Verified'
                     mv['verified_at'] = now_str
@@ -2973,13 +2976,97 @@ def vendor_verify_otp():
                 })
             session['mock_verifications'] = mock_verifications
             for gv in GLOBAL_MOCK_VERIFICATIONS:
-                if str(gv['booking_id']) == str(booking_id) and str(gv['vendor_name']).strip().lower() == str(vendor_name).strip().lower():
+                if (str(gv['booking_id']) == str(booking_id)
+                        and str(gv['vendor_name']).strip().lower() == str(vendor_name).strip().lower()
+                        and str(gv.get('service_type', '')).strip().lower() == str(service_type).strip().lower()):
                     gv['status'] = 'Verified'
                     gv['verified_at'] = now_str
             save_fallback_data()
             flash(f"OTP Verified Successfully (Simulated) for Booking #{booking_id}! 🎉", "success")
         else:
             flash("Invalid OTP (Simulated). Please check again.", "danger")
+
+    return redirect(url_for('vendor_dashboard'))
+
+@app.route('/vendor/reject_booking/<int:booking_id>', methods=['POST'])
+def vendor_reject_booking(booking_id):
+    if 'vendor' not in session:
+        flash("Please log in first to reject a booking.", "warning")
+        return redirect(url_for('vendor_login'))
+
+    vendor_name = str(session.get('vendor_name', '')).strip()
+    service_type = str(session.get('vendor_service', '')).strip()
+    if not vendor_name or not service_type:
+        flash("Vendor service details are missing. Please log in again.", "danger")
+        return redirect(url_for('vendor_dashboard'))
+
+    conn = get_db_connection()
+    if conn is not None:
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute("SELECT * FROM booking WHERE id=%s", (booking_id,))
+                booking_row = cursor.fetchone()
+                selected_vendor = booking_row.get(service_type) if booking_row else None
+                if not booking_row or str(selected_vendor or '').strip().lower() != vendor_name.lower():
+                    flash("Booking not found for your selected service.", "danger")
+                    return redirect(url_for('vendor_dashboard'))
+
+                cursor.execute(
+                    """UPDATE booking_verification
+                       SET status='Rejected'
+                       WHERE booking_id=%s AND LOWER(TRIM(vendor_name))=LOWER(TRIM(%s))
+                         AND LOWER(TRIM(service_type))=LOWER(TRIM(%s))
+                         AND status NOT IN ('Verified', 'Rejected')""",
+                    (booking_id, vendor_name, service_type)
+                )
+                cursor.execute(
+                    """SELECT COUNT(*) AS total_count,
+                              SUM(CASE WHEN status='Rejected' THEN 1 ELSE 0 END) AS rejected_count
+                       FROM booking_verification WHERE booking_id=%s""",
+                    (booking_id,)
+                )
+                verification_summary = cursor.fetchone() or {}
+                total_count = int(verification_summary.get('total_count') or 0)
+                rejected_count = int(verification_summary.get('rejected_count') or 0)
+                if total_count <= 1 or rejected_count >= total_count:
+                    cursor.execute(
+                        "UPDATE booking SET status='Rejected', booking_status='Rejected' WHERE id=%s",
+                        (booking_id,)
+                    )
+                conn.commit()
+                flash(f"Booking #{booking_id} rejected. It remains visible as Rejected for tracking.", "info")
+        except Exception as e:
+            flash(f"Error rejecting booking: {e}", "danger")
+        finally:
+            conn.close()
+    else:
+        load_fallback_data()
+        all_mock_bookings = list(session.get('mock_bookings', [])) + list(GLOBAL_REGISTERED_BOOKINGS)
+        booking_row = next((b for b in all_mock_bookings if str(b.get('id')) == str(booking_id)), None)
+        selected_vendor = booking_row.get(service_type) if booking_row else None
+        if not booking_row or str(selected_vendor or '').strip().lower() != vendor_name.lower():
+            flash("Booking not found for your selected service.", "danger")
+            return redirect(url_for('vendor_dashboard'))
+
+        mock_verifications = session.get('mock_verifications', [])
+        for verification in mock_verifications + GLOBAL_MOCK_VERIFICATIONS:
+            if (str(verification.get('booking_id')) == str(booking_id)
+                    and str(verification.get('vendor_name', '')).strip().lower() == vendor_name.lower()
+                    and str(verification.get('service_type', '')).strip().lower() == service_type.lower()
+                    and verification.get('status') not in ('Verified', 'Rejected')):
+                verification['status'] = 'Rejected'
+
+        verification_rows = [
+            v for v in GLOBAL_MOCK_VERIFICATIONS
+            if str(v.get('booking_id')) == str(booking_id)
+        ]
+        if len(verification_rows) <= 1 or all(v.get('status') == 'Rejected' for v in verification_rows):
+            booking_row['status'] = 'Rejected'
+            booking_row['booking_status'] = 'Rejected'
+        session['mock_verifications'] = mock_verifications
+        session.modified = True
+        save_fallback_data()
+        flash(f"Booking #{booking_id} rejected. It remains visible as Rejected for tracking.", "info")
 
     return redirect(url_for('vendor_dashboard'))
 
@@ -5257,20 +5344,36 @@ def dashboard():
                         (b['id'],)
                     )
                     b['verifications'] = cursor.fetchall()
+                    b['is_otp_verified'] = any(
+                        str(v.get('status', '')).strip().lower() == 'verified'
+                        for v in b['verifications']
+                    )
+                    b['otp_status'] = 'Verified' if b['is_otp_verified'] else 'Pending'
         except Exception as e:
             print(f"Error fetching dashboard bookings: {e}")
         finally:
             conn.close()
     else:
         # Fallback realistic mock data if DB is down
-        mock_bookings = session.get('mock_bookings', [])
-        bookings = [b for b in mock_bookings if b.get('email') == email]
+        mock_bookings = list(session.get('mock_bookings', [])) + list(GLOBAL_REGISTERED_BOOKINGS)
+        seen_booking_ids = set()
+        bookings = []
+        for booking in mock_bookings:
+            booking_id = booking.get('id')
+            if booking.get('email') == email and booking_id not in seen_booking_ids:
+                seen_booking_ids.add(booking_id)
+                bookings.append(booking)
         
-        mock_verifications = session.get('mock_verifications', [])
+        mock_verifications = list(session.get('mock_verifications', [])) + list(GLOBAL_MOCK_VERIFICATIONS)
         for b in bookings:
             b['verifications'] = [
                 v for v in mock_verifications if v['booking_id'] == b['id']
             ]
+            b['is_otp_verified'] = any(
+                str(v.get('status', '')).strip().lower() == 'verified'
+                for v in b['verifications']
+            )
+            b['otp_status'] = 'Verified' if b['is_otp_verified'] else 'Pending'
             
         if not bookings:
             bookings = []

@@ -302,13 +302,17 @@
         <div class="booking-card">
           <div class="card-header-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
             <span class="booking-id-tag" style="font-size: 15px; font-weight: 800;">Booking #{{ b.booking_id or b.id }}</span>
-            <span class="status-badge {% if b.status in ['Confirmed', 'Approved'] or b.booking_status in ['Confirmed', 'Approved'] %}status-confirmed{% elif b.status in ['Cancelled', 'Rejected'] or b.booking_status in ['Cancelled', 'Rejected'] %}status-cancelled{% else %}status-pending{% endif %}" style="padding: 6px 14px; font-weight: bold; border-radius: 20px;">
+            <span class="status-badge {% if b.is_otp_verified or b.status in ['Confirmed', 'Approved'] or b.booking_status in ['Confirmed', 'Approved'] %}status-confirmed{% elif b.status in ['Cancelled', 'Rejected'] or b.booking_status in ['Cancelled', 'Rejected'] %}status-cancelled{% else %}status-pending{% endif %}" style="padding: 6px 14px; font-weight: bold; border-radius: 20px;">
+              {% if b.is_otp_verified %}
+                Vendor Approved & OTP Confirmed
+              {% else %}
               {% if b.status in ['Confirmed', 'Approved'] or b.booking_status in ['Confirmed', 'Approved'] %}
                 🟢 Confirmed by Shubhlo Owner
               {% elif b.status in ['Cancelled', 'Rejected'] or b.booking_status in ['Cancelled', 'Rejected'] %}
                 ❌ {{ b.status or 'Cancelled' }}
               {% else %}
                 ⏳ Pending Owner Approval (48-Hr Hold)
+              {% endif %}
               {% endif %}
             </span>
           </div>

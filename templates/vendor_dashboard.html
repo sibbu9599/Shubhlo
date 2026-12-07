@@ -513,6 +513,15 @@
                                 </form>
                             {% endif %}
                         </div>
+                        {% if b.verification_status == 'Verified' %}
+                            <div style="margin-top: 15px; padding: 12px 16px; background: #f0fdf4; border: 1.5px solid #86efac; color: #166534; border-radius: 8px; font-size: 13px; font-weight: 700;">
+                                Vendor approval confirmed: customer OTP verified successfully.
+                            </div>
+                        {% elif b.verification_status == 'Rejected' %}
+                            <div style="margin-top: 15px; padding: 12px 16px; background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b; border-radius: 8px; font-size: 13px; font-weight: 700;">
+                                Booking rejected. This record remains visible for tracking.
+                            </div>
+                        {% else %}
                         <!-- Customer Deal Verification OTP Form for Vendor -->
                         <div style="margin-top: 15px; padding-top: 15px; border-top: 1px dashed #ccc; background: #f0fdf4; border: 1.5px solid #86efac; padding: 15px; border-radius: 8px;">
                             <h5 style="margin: 0 0 6px 0; color: #166534; font-size: 13.5px; font-weight: 800;">
@@ -528,7 +537,13 @@
                                     ✔ Verify OTP & Complete Deal
                                 </button>
                             </form>
+                            <form action="{{ url_for('vendor_reject_booking', booking_id=b.id) }}" method="POST" style="margin-top: 10px;">
+                                <button type="submit" onclick="return confirm('Reject this booking? It will remain visible as Rejected for tracking.');" style="background: #dc2626; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: bold; font-size: 12px; cursor: pointer;">
+                                    Reject Booking
+                                </button>
+                            </form>
                         </div>
+                        {% endif %}
                     </div>
                 {% else %}
                     <div style="background: #f8fafc; border: 1.5px dashed #cbd5e1; padding: 25px; border-radius: 10px; text-align: center; color: #64748b;">
