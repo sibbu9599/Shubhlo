@@ -4106,6 +4106,7 @@ def process_payment():
     token_deposit = float(num_selected * 5000.00)
     total_amount = float(booking_info.get('amount', 50000.00))
     event_name_val = booking_info.get('event_name') or booking_info.get('event_type') or 'Wedding / शादी विवाह'
+    event_date_val = booking_info.get('event_date')
 
     conn = get_db_connection()
     new_booking_id = None
