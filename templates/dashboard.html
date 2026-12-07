@@ -310,8 +310,10 @@
                 🟢 Confirmed by Shubhlo Owner
               {% elif b.status in ['Cancelled', 'Rejected'] or b.booking_status in ['Cancelled', 'Rejected'] %}
                 ❌ {{ b.status or 'Cancelled' }}
+              {% elif b.status == 'Expired' or b.booking_status == 'Expired' %}
+                ⌛ Booking Expired (3-Hour Approval Window)
               {% else %}
-                ⏳ Pending Owner Approval (48-Hr Hold)
+                ⏳ Pending Owner Approval (3-Hour Hold)
               {% endif %}
               {% endif %}
             </span>
@@ -471,7 +473,7 @@
               </span>
             {% else %}
               <span style="background: #fffbeb; color: #92400e; padding: 10px 16px; border-radius: 10px; font-weight: 800; font-size: 13px; border: 1px solid #fde68a;">
-                ⏳ Pass Pending Owner Approval (48-Hr Review)
+                  ⏳ Pass Pending Owner Approval (3-Hour Review)
               </span>
             {% endif %}
 

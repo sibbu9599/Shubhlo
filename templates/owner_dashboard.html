@@ -426,7 +426,7 @@
     <div class="owner-hero">
       <div>
         <h2>👑 Master Owner Control Dashboard</h2>
-        <p>Complete super admin controls: 48-Hour Owner Booking Approvals, Vendor Contact Unlocking, Revenue Analytics, and Location Control.</p>
+        <p>Complete super admin controls: 3-Hour Owner Booking Approvals, Vendor Contact Unlocking, Revenue Analytics, and Location Control.</p>
         <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px;">
           <a href="#vendor-management-section" style="background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid #ef4444; padding: 6px 14px; border-radius: 8px; text-decoration: none; font-size: 12.5px; font-weight: bold; display: inline-flex; align-items: center; gap: 6px;">
             🏢 Manage & Delete Vendors (वेंडर हटाएं) ➔
@@ -920,10 +920,10 @@
       </div>
     </div>
 
-    <!-- 48-Hour Owner Hold & Contact Unlocking Control Card -->
+    <!-- 3-Hour Owner Hold & Contact Unlocking Control Card -->
     <div class="switchboard-card" id="owner-bookings-section">
       <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 14px; border-bottom: 1px solid #334155; padding-bottom: 12px;">
-        <h3 style="margin: 0; border-bottom: none; padding-bottom: 0;">🛡️ 48-Hour Owner Booking Approvals & Contact Unlocking Desk ({{ bookings | length if bookings else 0 }})</h3>
+        <h3 style="margin: 0; border-bottom: none; padding-bottom: 0;">🛡️ 3-Hour Owner Booking Approvals & Contact Unlocking Desk ({{ bookings | length if bookings else 0 }})</h3>
         {% if bookings and (bookings | length) > 0 %}
           <form action="{{ url_for('admin_delete_all_bookings') }}" method="POST" style="margin: 0;" onsubmit="return confirm('⚠️ क्या आप वाकई सभी {{ bookings | length }} बुकिंग को स्थायी रूप से हटाना चाहते हैं? / Are you sure you want to PERMANENTLY DELETE ALL bookings?');">
             <button type="submit" class="btn-action-sm btn-reject" style="padding: 8px 14px; font-size: 12.5px;">
@@ -982,7 +982,11 @@
                   </span>
                 </td>
                 <td>
-                  {% if b.is_otp_verified or (b.verifications and b.verifications | selectattr('status', 'equalto', 'Verified') | list | length > 0) %}
+                  {% if b.status == 'Expired' or b.booking_status == 'Expired' %}
+                    <span style="background: #64748b; color: white; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 800; display: inline-block;">
+                      ⌛ Booking Expired (3-Hour Window)
+                    </span>
+                  {% elif b.is_otp_verified or (b.verifications and b.verifications | selectattr('status', 'equalto', 'Verified') | list | length > 0) %}
                     <span style="background: #10b981; color: white; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 800; display: inline-block; box-shadow: 0 2px 8px rgba(16, 185, 129, 0.4);">
                       🎉 Deal Complete (OTP Verified)
                     </span>
@@ -993,13 +997,15 @@
                   {% endif %}
                 </td>
                 <td>
-                  <span class="badge-status {% if b.booking_status == 'Confirmed' or b.status == 'Confirmed' %}badge-green{% else %}badge-yellow{% endif %}">
+                  <span class="badge-status {% if b.status == 'Expired' or b.booking_status == 'Expired' %}badge-gray{% elif b.booking_status == 'Confirmed' or b.status == 'Confirmed' %}badge-green{% else %}badge-yellow{% endif %}">
                     {{ b.booking_status or b.status or 'Pending Owner Approval' }}
                   </span>
                 </td>
                 <td>
                   <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
-                    {% if b.booking_status == 'Confirmed' or b.status == 'Confirmed' %}
+                    {% if b.status == 'Expired' or b.booking_status == 'Expired' %}
+                      <span style="color: #94a3b8; font-weight: bold; font-size: 12px;">⌛ Approval window closed</span>
+                    {% elif b.booking_status == 'Confirmed' or b.status == 'Confirmed' %}
                       <span style="color: #4ade80; font-weight: bold; font-size: 12px;">✔ Unlocked to Vendor</span>
                     {% else %}
                       <form action="/owner/approve_and_unlock/{{ b.id }}" method="POST" style="margin:0;">

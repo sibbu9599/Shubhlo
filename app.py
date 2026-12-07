@@ -9,6 +9,7 @@ except Exception:
     pass
 import random
 import json
+import datetime
 
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
@@ -53,6 +54,8 @@ ALL_VENDOR_CATEGORIES = [
     'fireworks', 'mocktail', 'safa'
 ]
 
+BOOKING_APPROVAL_WINDOW_HOURS = 3
+
 @app.template_filter('format_date_indian')
 def format_date_indian(value):
     if not value:
@@ -84,6 +87,72 @@ def get_db_connection():
     except Exception as e:
         print(f"Database connection error: {e}")
         return None
+
+def expire_stale_bookings(conn):
+    """Expire unconfirmed owner-approval bookings after the configured window."""
+    if conn is None:
+        return 0
+
+    try:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                f"""SELECT id FROM booking
+                    WHERE created_at IS NOT NULL
+                      AND created_at < DATE_SUB(NOW(), INTERVAL {BOOKING_APPROVAL_WINDOW_HOURS} HOUR)
+                      AND (status IN ('Pending', 'Pending Owner Approval')
+                           OR booking_status IN ('Pending', 'Pending Owner Approval'))"""
+            )
+            expired_ids = [row['id'] for row in cursor.fetchall()]
+
+            for booking_id in expired_ids:
+                cursor.execute(
+                    "UPDATE booking SET status='Expired', booking_status='Expired' WHERE id=%s",
+                    (booking_id,)
+                )
+                cursor.execute(
+                    "DELETE FROM vendor_availability WHERE reason LIKE %s",
+                    (f"Booking #{booking_id} (%",)
+                )
+
+            if expired_ids:
+                conn.commit()
+            return len(expired_ids)
+    except Exception as e:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        print(f"Error expiring stale bookings: {e}")
+        return 0
+
+def expire_stale_fallback_bookings(bookings):
+    """Apply the same three-hour expiry rule to fallback bookings."""
+    import datetime
+
+    changed = False
+    now = datetime.datetime.now()
+    for booking in bookings:
+        if booking.get('status') not in ('Pending', 'Pending Owner Approval') and booking.get('booking_status') not in ('Pending', 'Pending Owner Approval'):
+            continue
+
+        created_at = booking.get('created_at')
+        if not created_at:
+            continue
+        try:
+            if isinstance(created_at, datetime.datetime):
+                created_dt = created_at
+            else:
+                created_dt = datetime.datetime.fromisoformat(str(created_at).replace('Z', '+00:00')).replace(tzinfo=None)
+        except (TypeError, ValueError):
+            continue
+
+        if now - created_dt >= datetime.timedelta(hours=BOOKING_APPROVAL_WINDOW_HOURS):
+            booking['status'] = 'Expired'
+            booking['booking_status'] = 'Expired'
+            booking['expired_at'] = now.strftime('%Y-%m-%d %H:%M:%S')
+            changed = True
+
+    return changed
 
 def migrate_db_schema():
     conn = get_db_connection()
@@ -830,6 +899,7 @@ def get_owner_booking_records():
     db_bookings = []
     if conn is not None:
         try:
+            expire_stale_bookings(conn)
             with conn.cursor() as cursor:
                 cursor.execute("SELECT * FROM booking ORDER BY id DESC")
                 db_bookings = cursor.fetchall()
@@ -842,6 +912,8 @@ def get_owner_booking_records():
         return db_bookings
 
     load_fallback_data()
+    expire_stale_fallback_bookings(GLOBAL_REGISTERED_BOOKINGS)
+    save_fallback_data()
     return list(GLOBAL_REGISTERED_BOOKINGS)
 
 
@@ -1604,6 +1676,7 @@ def admin_dashboard():
 
     if conn is not None:
         try:
+            expire_stale_bookings(conn)
             with conn.cursor() as cursor:
                 try:
                     cursor.execute("SELECT * FROM booking ORDER BY created_at DESC")
@@ -1659,6 +1732,9 @@ def admin_dashboard():
         # Fallback simulation
         load_fallback_data()
         mock_bookings = session.get('mock_bookings', []) or GLOBAL_REGISTERED_BOOKINGS
+        expire_stale_fallback_bookings(mock_bookings)
+        expire_stale_fallback_bookings(GLOBAL_REGISTERED_BOOKINGS)
+        save_fallback_data()
         import copy
         bookings = copy.deepcopy(mock_bookings)
         mock_verifications = session.get('mock_verifications', []) or GLOBAL_MOCK_VERIFICATIONS
@@ -2641,6 +2717,7 @@ def vendor_dashboard():
 
     if conn is not None:
         try:
+            expire_stale_bookings(conn)
             with conn.cursor() as cursor:
                 # Fetch all registered services for this email first
                 cursor.execute("SELECT id, service, price FROM vendor WHERE email=%s", (email,))
@@ -2741,6 +2818,9 @@ def vendor_dashboard():
         # Mock details and bookings with global persistent store prioritized over stale session cache
         load_fallback_data()
         session_vendors = list(session.get('mock_vendors', []))
+        expire_stale_fallback_bookings(session.get('mock_bookings', []))
+        expire_stale_fallback_bookings(GLOBAL_REGISTERED_BOOKINGS)
+        save_fallback_data()
         all_available_vendors = list(GLOBAL_REGISTERED_VENDORS) + session_vendors
         matched_vendors = [
             v for v in all_available_vendors 
@@ -2929,9 +3009,13 @@ def vendor_verify_otp():
     conn = get_db_connection()
     if conn is not None:
         try:
+            expire_stale_bookings(conn)
             with conn.cursor() as cursor:
-                cursor.execute("SELECT otp FROM booking WHERE id=%s", (booking_id,))
+                cursor.execute("SELECT otp, status, booking_status FROM booking WHERE id=%s", (booking_id,))
                 b_row = cursor.fetchone()
+                if b_row and (b_row.get('status') == 'Expired' or b_row.get('booking_status') == 'Expired'):
+                    flash(f"Booking #{booking_id} has expired after the 3-hour owner approval window.", "warning")
+                    return redirect(url_for('vendor_dashboard'))
                 if b_row and b_row['otp'] == otp.strip():
                     cursor.execute(
                         """UPDATE booking_verification 
@@ -2951,8 +3035,13 @@ def vendor_verify_otp():
             conn.close()
     else:
         # Fallback simulation
+        load_fallback_data()
         mock_bookings = list(session.get('mock_bookings', [])) + list(GLOBAL_REGISTERED_BOOKINGS)
         found_b = next((mb for mb in mock_bookings if str(mb['id']) == str(booking_id)), None)
+
+        if found_b and (found_b.get('status') == 'Expired' or found_b.get('booking_status') == 'Expired'):
+            flash(f"Booking #{booking_id} has expired after the 3-hour owner approval window.", "warning")
+            return redirect(url_for('vendor_dashboard'))
         
         if found_b and found_b.get('otp') == otp.strip():
             mock_verifications = session.get('mock_verifications', [])
@@ -4184,6 +4273,7 @@ def process_payment():
         new_booking_id = max_b_id + 1
         new_b = {
             'id': new_booking_id,
+            'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
             'name': booking_info.get('name'),
             'email': booking_info.get('email'),
             'phone': booking_info.get('phone'),
@@ -4228,14 +4318,14 @@ def process_payment():
         save_fallback_data()
 
     # Send SMS Confirmation
-    c_msg = f"Dear {booking_info.get('name')}, your Shubhlo Event Booking #{new_booking_id} has been registered! Token Deposit: ₹{token_deposit}. Deal: Decided directly between you & vendor. Status: Pending Owner Approval (48 Hours). - Shubhlo"
+    c_msg = f"Dear {booking_info.get('name')}, your Shubhlo Event Booking #{new_booking_id} has been registered! Token Deposit: ₹{token_deposit}. Deal: Decided directly between you & vendor. Status: Pending Owner Approval (3 Hours). - Shubhlo"
     send_sms_notification('Customer', booking_info.get('phone'), c_msg)
 
     # Clear active booking session
     session.pop('booking_info', None)
     session.modified = True
 
-    flash(f"🎉 Payment Successful! Booking #{new_booking_id} registered successfully under 48-Hour Owner Hold. / भुगतान सफल! बुकिंग #{new_booking_id} दर्ज हो गई है।", "success")
+    flash(f"🎉 Payment Successful! Booking #{new_booking_id} registered successfully under 3-Hour Owner Hold. / भुगतान सफल! बुकिंग #{new_booking_id} दर्ज हो गई है।", "success")
     return redirect(url_for('dashboard'))
 
 @app.route('/quick_inquiry', methods=['POST'])
@@ -5334,6 +5424,7 @@ def dashboard():
     
     if conn is not None:
         try:
+            expire_stale_bookings(conn)
             with conn.cursor() as cursor:
                 cursor.execute("SELECT * FROM booking WHERE email=%s ORDER BY event_date DESC", (email,))
                 bookings = cursor.fetchall()
@@ -5356,6 +5447,10 @@ def dashboard():
             conn.close()
     else:
         # Fallback realistic mock data if DB is down
+        load_fallback_data()
+        expire_stale_fallback_bookings(session.get('mock_bookings', []))
+        expire_stale_fallback_bookings(GLOBAL_REGISTERED_BOOKINGS)
+        save_fallback_data()
         mock_bookings = list(session.get('mock_bookings', [])) + list(GLOBAL_REGISTERED_BOOKINGS)
         seen_booking_ids = set()
         bookings = []
@@ -5855,7 +5950,19 @@ def owner_approve_and_unlock(booking_id):
     conn = get_db_connection()
     if conn is not None:
         try:
+            expire_stale_bookings(conn)
             with conn.cursor() as cursor:
+                cursor.execute(
+                    "SELECT status, booking_status FROM booking WHERE id=%s",
+                    (booking_id,)
+                )
+                current_booking = cursor.fetchone()
+                if current_booking and (
+                    current_booking.get('status') == 'Expired'
+                    or current_booking.get('booking_status') == 'Expired'
+                ):
+                    flash(f"Booking #{booking_id} has expired after the 3-hour owner approval window.", "warning")
+                    return redirect(url_for('owner_dashboard'))
                 cursor.execute("UPDATE booking SET status='Confirmed', booking_status='Confirmed' WHERE id=%s", (booking_id,))
                 conn.commit()
         except Exception as e:
@@ -5863,7 +5970,20 @@ def owner_approve_and_unlock(booking_id):
         finally:
             conn.close()
 
+    load_fallback_data()
+    expire_stale_fallback_bookings(session.get('mock_bookings', []))
+    expire_stale_fallback_bookings(GLOBAL_REGISTERED_BOOKINGS)
     mock_bookings = session.get('mock_bookings', [])
+    expired_fallback_booking = next(
+        (b for b in list(mock_bookings) + list(GLOBAL_REGISTERED_BOOKINGS)
+         if (str(b.get('id')) == str(booking_id)
+             and (b.get('status') == 'Expired' or b.get('booking_status') == 'Expired'))),
+        None
+    )
+    if expired_fallback_booking:
+        save_fallback_data()
+        flash(f"Booking #{booking_id} has expired after the 3-hour owner approval window.", "warning")
+        return redirect(url_for('owner_dashboard'))
     for b in mock_bookings:
         if b.get('id') == booking_id or str(b.get('id')) == str(booking_id):
             b['status'] = 'Confirmed'

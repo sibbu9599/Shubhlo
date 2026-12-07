@@ -377,7 +377,7 @@
                 <h3 style="margin-top: 0; color: #8e44ad;">📋 Customer Bookings (Privacy Protection Enabled)</h3>
                 
                 <div style="background: #e0f2fe; border: 1px solid #38bdf8; color: #0369a1; padding: 12px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; margin-bottom: 20px;">
-                    🛡️ <strong>Anti-Bypass Protection Active:</strong> Customer contact details (Phone & Email) remain <code>🔒 Masked by Owner</code> until Shubhlo Owner speaks with you and confirms booking within 48 Hours.
+                    🛡️ <strong>Anti-Bypass Protection Active:</strong> Customer contact details (Phone & Email) remain <code>🔒 Masked by Owner</code> until Shubhlo Owner speaks with you and confirms booking within 3 Hours.
                 </div>
 
                 {% for b in bookings %}
@@ -520,6 +520,10 @@
                         {% elif b.verification_status == 'Rejected' %}
                             <div style="margin-top: 15px; padding: 12px 16px; background: #fef2f2; border: 1.5px solid #fca5a5; color: #991b1b; border-radius: 8px; font-size: 13px; font-weight: 700;">
                                 Booking rejected. This record remains visible for tracking.
+                            </div>
+                        {% elif b.status == 'Expired' or b.booking_status == 'Expired' %}
+                            <div style="margin-top: 15px; padding: 12px 16px; background: #f8fafc; border: 1.5px solid #cbd5e1; color: #475569; border-radius: 8px; font-size: 13px; font-weight: 700;">
+                                Booking expired after the 3-hour owner approval window. OTP and rejection actions are closed.
                             </div>
                         {% else %}
                         <!-- Customer Deal Verification OTP Form for Vendor -->
