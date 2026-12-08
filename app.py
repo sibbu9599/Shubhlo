@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, jsonify, has_request_context, send_from_directory
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
 import pymysql
 import os
 try:
@@ -10,6 +11,24 @@ except Exception:
 import random
 import json
 import datetime
+
+def hash_password(password):
+    """Create a one-way password hash for database and fallback storage."""
+    return generate_password_hash(password)
+
+def verify_password(stored_password, provided_password):
+    """Verify hashed passwords and support legacy plain-text records during migration."""
+    stored_password = str(stored_password or '')
+    if stored_password.startswith(('scrypt:', 'pbkdf2:', 'argon2:')):
+        try:
+            return check_password_hash(stored_password, provided_password)
+        except (ValueError, TypeError):
+            return False
+    return stored_password == provided_password
+
+def password_needs_upgrade(stored_password):
+    stored_password = str(stored_password or '')
+    return not stored_password.startswith(('scrypt:', 'pbkdf2:', 'argon2:'))
 
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1)
@@ -1244,11 +1263,13 @@ def login():
                         WHERE (LOWER(email)=%s 
                             OR phone=%s 
                             OR (phone != '' AND RIGHT(phone, 10)=%s) 
-                            OR phone=%s) 
-                          AND password=%s
-                    """, (email.lower(), email, clean_p or email, clean_p or email, password))
+                            OR phone=%s)
+                    """, (email.lower(), email, clean_p or email, clean_p or email))
                     user = cursor.fetchone()
-                    if user:
+                    if user and verify_password(user.get('password'), password):
+                        if password_needs_upgrade(user.get('password')):
+                            cursor.execute("UPDATE users SET password=%s WHERE id=%s", (hash_password(password), user['id']))
+                            conn.commit()
                         session['user'] = user['email']
                         session['user_name'] = user.get('name', 'Customer')
                         flash(f"Welcome back, {session['user_name']}! Login successful 🎉", "success")
@@ -1274,8 +1295,11 @@ def login():
                 str(u.get('email', '')).lower() == email.lower() or
                 str(u.get('phone', '')) == email or
                 (clean_p and (str(u.get('phone', '')) == clean_p or str(u.get('phone', ''))[-10:] == clean_p))
-            ) and str(u.get('password', '')) == password), None)
+            ) and verify_password(u.get('password'), password)), None)
             if user:
+                if password_needs_upgrade(user.get('password')):
+                    user['password'] = hash_password(password)
+                    save_fallback_data()
                 session['user'] = user['email']
                 session['user_name'] = user.get('name', 'Customer')
                 flash(f"Welcome back, {session['user_name']}! Login successful 🎉", "success")
@@ -1314,7 +1338,7 @@ def signup():
                     cursor.execute("""
                         INSERT INTO users (name, email, phone, password)
                         VALUES (%s, %s, %s, %s)
-                    """, (display_name, email, phone, password))
+                    """, (display_name, email, phone, hash_password(password)))
                     conn.commit()
                     session.clear()
                     session['user'] = email
@@ -1349,7 +1373,7 @@ def signup():
             'name': name or email.split('@')[0].capitalize(),
             'email': email,
             'phone': phone,
-            'password': password,
+            'password': hash_password(password),
             'created_at': datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         }
         mock_users.append(new_u)
@@ -1588,20 +1612,21 @@ def reset_password():
 
         conn = get_db_connection()
         db_success = False
+        new_password_hash = hash_password(new_password)
 
         if conn is not None:
             try:
                 with conn.cursor() as cursor:
                     if role == 'customer':
                         if user_id:
-                            cursor.execute("UPDATE users SET password=%s WHERE id=%s", (new_password, user_id))
+                            cursor.execute("UPDATE users SET password=%s WHERE id=%s", (new_password_hash, user_id))
                         else:
-                            cursor.execute("UPDATE users SET password=%s WHERE (email=%s AND email != '') OR (phone=%s AND phone != '') OR (phone != '' AND RIGHT(phone, 10)=%s)", (new_password, email, phone, clean_phone_10))
+                            cursor.execute("UPDATE users SET password=%s WHERE (email=%s AND email != '') OR (phone=%s AND phone != '') OR (phone != '' AND RIGHT(phone, 10)=%s)", (new_password_hash, email, phone, clean_phone_10))
                     elif role == 'vendor':
                         if user_id:
-                            cursor.execute("UPDATE vendor SET password=%s WHERE id=%s", (new_password, user_id))
+                            cursor.execute("UPDATE vendor SET password=%s WHERE id=%s", (new_password_hash, user_id))
                         else:
-                            cursor.execute("UPDATE vendor SET password=%s WHERE (email=%s AND email != '') OR (phone=%s AND phone != '') OR (phone != '' AND RIGHT(phone, 10)=%s)", (new_password, email, phone, clean_phone_10))
+                            cursor.execute("UPDATE vendor SET password=%s WHERE (email=%s AND email != '') OR (phone=%s AND phone != '') OR (phone != '' AND RIGHT(phone, 10)=%s)", (new_password_hash, email, phone, clean_phone_10))
                     conn.commit()
                     db_success = True
             except Exception as e:
@@ -1615,11 +1640,11 @@ def reset_password():
                 matched = False
                 for u in session.get('users', []):
                     if (email and u.get('email') == email) or (phone and (u.get('phone') == phone or (clean_phone_10 and str(u.get('phone', ''))[-10:] == clean_phone_10))):
-                        u['password'] = new_password
+                        u['password'] = new_password_hash
                         matched = True
                 for u in GLOBAL_REGISTERED_USERS:
                     if (email and u.get('email') == email) or (phone and (u.get('phone') == phone or (clean_phone_10 and str(u.get('phone', ''))[-10:] == clean_phone_10))):
-                        u['password'] = new_password
+                        u['password'] = new_password_hash
                         matched = True
                 if not matched and (email or phone):
                     GLOBAL_REGISTERED_USERS.append({
@@ -1627,16 +1652,16 @@ def reset_password():
                         'name': 'Customer',
                         'email': email or f"{clean_phone_10 or phone}@customer.com",
                         'phone': clean_phone_10 or phone or '',
-                        'password': new_password
+                        'password': new_password_hash
                     })
             elif role == 'vendor':
                 session_vendors = session.get('mock_vendors', [])
                 for v in session_vendors:
                     if (email and v.get('email') == email) or (phone and v.get('phone') == phone):
-                        v['password'] = new_password
+                        v['password'] = new_password_hash
                 for v in GLOBAL_REGISTERED_VENDORS:
                     if (email and v.get('email') == email) or (phone and v.get('phone') == phone):
-                        v['password'] = new_password
+                        v['password'] = new_password_hash
                 session['mock_vendors'] = session_vendors
                 session.modified = True
             db_success = True
@@ -2471,11 +2496,13 @@ def vendor_login():
                         WHERE (LOWER(email)=%s 
                             OR phone=%s 
                             OR (phone != '' AND RIGHT(phone, 10)=%s) 
-                            OR phone=%s) 
-                          AND password=%s
-                    """, (email.lower(), email, clean_p or email, clean_p or email, password))
+                            OR phone=%s)
+                    """, (email.lower(), email, clean_p or email, clean_p or email))
                     v = cursor.fetchone()
-                    if v:
+                    if v and verify_password(v.get('password'), password):
+                        if password_needs_upgrade(v.get('password')):
+                            cursor.execute("UPDATE vendor SET password=%s WHERE id=%s", (hash_password(password), v['id']))
+                            conn.commit()
                         session['vendor'] = v['email']
                         session['vendor_name'] = v['name']
                         session['vendor_service'] = v['service']
@@ -2498,8 +2525,11 @@ def vendor_login():
             session_vendors = session.get('mock_vendors', [])
             all_vendors = list(GLOBAL_REGISTERED_VENDORS) + list(session_vendors) + default_mock_vendors
 
-            v = next((x for x in all_vendors if (str(x.get('email', '')).lower() == email.lower() or str(x.get('phone', '')) == email) and str(x.get('password', '')) == password), None)
+            v = next((x for x in all_vendors if (str(x.get('email', '')).lower() == email.lower() or str(x.get('phone', '')) == email) and verify_password(x.get('password'), password)), None)
             if v:
+                if password_needs_upgrade(v.get('password')):
+                    v['password'] = hash_password(password)
+                    save_fallback_data()
                 session['vendor'] = v['email']
                 session['vendor_name'] = v['name']
                 session['vendor_service'] = v.get('service', 'venue')
@@ -2590,7 +2620,7 @@ def vendor_register():
 
                         for idx, s_cat in enumerate(selected_services):
                             v_cols = ['name', 'email', 'phone', 'service', 'description', 'photo', 'password', 'price', 'state', 'district', 'tehsil', 'approval_status']
-                            v_vals = [name, email, phone, s_cat, description, photo_filename, password, price, state, district, tehsil, 'Pending']
+                            v_vals = [name, email, phone, s_cat, description, photo_filename, hash_password(password), price, state, district, tehsil, 'Pending']
                             if s_cat == 'venue':
                                 if 'venue_type' in vendor_cols:
                                     v_cols.append('venue_type')
@@ -2655,7 +2685,7 @@ def vendor_register():
                         'service': s_cat,
                         'description': description,
                         'photo': photo_filename,
-                        'password': password,
+                        'password': hash_password(password),
                         'price': float(price),
                         'state': state,
                         'district': district,
