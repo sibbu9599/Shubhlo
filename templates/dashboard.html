@@ -52,6 +52,14 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
+    .customer-welcome-star {
+      background: none;
+      background-clip: initial;
+      -webkit-background-clip: initial;
+      color: initial;
+      -webkit-text-fill-color: initial;
+      font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
     .dash-hero p {
       margin: 0;
       color: #94a3b8;
@@ -243,7 +251,7 @@
     
     <!-- Hero Banner -->
     <div class="dash-hero">
-      <h2>Welcome Back, {{ user_name }}! ✨</h2>
+      <h2>Welcome Back, {{ user_name }}! <span class="customer-welcome-star" aria-hidden="true">✨</span></h2>
       <p>Manage your active event bookings, download GST invoices, submit vendor ratings, and track event timelines.</p>
     </div>
 
