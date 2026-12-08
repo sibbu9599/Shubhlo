@@ -5813,6 +5813,7 @@ def owner_dashboard():
         paused_tehsils=paused_tehsils,
         vendors=db_vendors,
         bookings=db_bookings,
+        booking_categories=ALL_VENDOR_CATEGORIES,
         customers=db_customers,
         tickets=all_tickets,
         total_vendors=len(db_vendors),

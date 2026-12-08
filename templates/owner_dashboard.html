@@ -942,6 +942,7 @@
             <tr>
               <th>Booking ID</th>
               <th>Customer Name & Contact</th>
+              <th>Booked Vendor & Service</th>
               <th>Event Date & Tehsil</th>
               <th>Booking Amount</th>
               <th>Deal OTP Code</th>
@@ -968,6 +969,22 @@
                         ✉️ SMS
                       </a>
                     </div>
+                  {% endif %}
+                </td>
+                <td>
+                  {% set vendor_details = namespace(found=false) %}
+                  {% for category in booking_categories %}
+                    {% set booked_vendor = b[category] if b[category] is defined else '' %}
+                    {% if booked_vendor %}
+                      {% set vendor_details.found = true %}
+                      <div style="margin-bottom: 8px; padding: 7px 9px; background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(96, 165, 250, 0.35); border-radius: 7px; min-width: 150px;">
+                        <strong style="display: block; color: #bfdbfe; font-size: 12px;">{{ booked_vendor }}</strong>
+                        <span style="display: block; color: #94a3b8; font-size: 11px; margin-top: 3px;">{{ category.replace('_', ' ').title() }}</span>
+                      </div>
+                    {% endif %}
+                  {% endfor %}
+                  {% if not vendor_details.found %}
+                    <span style="color: #94a3b8; font-size: 12px;">Vendor/service details unavailable</span>
                   {% endif %}
                 </td>
                 <td>
@@ -1024,7 +1041,7 @@
               </tr>
             {% else %}
               <tr>
-                <td colspan="8" style="text-align: center; color: #94a3b8; padding: 25px; font-size: 14px;">
+                <td colspan="9" style="text-align: center; color: #94a3b8; padding: 25px; font-size: 14px;">
                   🛡️ No bookings found.
                 </td>
               </tr>
